@@ -1,0 +1,752 @@
+% TVMD full-pose control: modeling, control, and control allocation
+% English counterpart of tvmd_equations.md -- keep both files in sync.
+\documentclass[11pt]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb,amsthm,bm,mathtools}
+\usepackage{booktabs,array}
+\usepackage[hidelinks]{hyperref}
+
+% ---------- notation ----------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\SO}{\mathsf{SO}(3)}
+\newcommand{\ee}{\mathbf{e}}
+\newcommand{\f}{\mathbf{f}}
+\newcommand{\F}{\mathbf{F}}
+\newcommand{\p}{\mathbf{p}}
+\newcommand{\vv}{\mathbf{v}}
+\newcommand{\rr}{\mathbf{r}}
+\newcommand{\uu}{\mathbf{u}}
+\newcommand{\bb}{\mathbf{b}}
+\newcommand{\tb}{\mathbf{t}}
+\newcommand{\z}{\mathbf{z}}
+\newcommand{\w}{\bm{\omega}}
+\newcommand{\tauv}{\bm{\tau}}
+\newcommand{\hatx}[1]{[#1]_\times}
+\newcommand{\veemap}[1]{(#1)^\vee}
+\DeclareMathOperator{\sat}{sat}
+\DeclareMathOperator{\clamp}{clamp}
+\DeclareMathOperator{\atantwo}{atan2}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\Rot}{Rot}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\sgn}{sgn}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{assumption}{Assumption}
+\newtheorem{remark}{Remark}
+
+\title{Full-Pose Control of a Thrust-Vectoring Multi-Ducted Vehicle:\\ Modeling, Control, and Control Allocation}
+\date{}
+
+\begin{document}
+\maketitle
+
+\paragraph{Conventions.}
+We use right-handed frames with the $z$ axis pointing up, consistent with the frame definition figure. The PX4 implementation uses NED/FRD; the two conventions are related by $T=\diag(1,-1,-1)$, which is the coordinate transformation applied inside the allocator. The thruster positions are FLU coordinates, as used by the allocator. Let $\ee_3=[0,0,1]^\top$; $\hatx{\cdot}$ denotes the skew-symmetric cross-product matrix and $(\cdot)^\vee$ its inverse; $R_x,R_y,R_z$ are elementary rotations; $i=1,\dots,N$ ($N=4$) indexes the thrusters.
+
+%==========================================================================
+\section{Modeling}
+
+\subsection{Coordinate frames}
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Frame & Origin & Description\\
+\midrule
+World $\mathcal F_W=\{O_W;X_W,Y_W,Z_W\}$ & fixed point & inertial frame, $Z_W$ up\\
+Body $\mathcal F_B=\{O_B;X_B,Y_B,Z_B\}$ & vehicle CoM & $X_B$ forward, $Z_B$ up\\
+Thruster body $\mathcal F_{B_i}$ & gimbal center $O_{B_i}$ & body-fixed, yawed by mounting angle $\psi_i$\\
+Thruster actuator $\mathcal F_{A_i}$ & $O_{B_i}$ & rotates with the two servos; $Z_{A_i}$ is the thrust direction\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Frame transformations}
+\begin{equation}
+{}^{W}\!R_{B}=R\in\SO,\qquad
+{}^{B}\!R_{B_i}=R_z(\psi_i),\qquad
+{}^{B_i}\!R_{A_i}(\eta_{x,i},\eta_{y,i})=R_y(\eta_{y,i})\,R_x(\eta_{x,i}),
+\end{equation}
+\begin{equation}
+{}^{B}\p_{B_i}=\rr_i=[x_i,\ y_i,\ z_i]^\top,\qquad
+{}^{W}\!R_{A_i}=R\,R_z(\psi_i)\,R_y(\eta_{y,i})\,R_x(\eta_{x,i}).
+\end{equation}
+In the implementation $\psi_i=0$ and $\rr_i=(\pm l_x,\pm l_y,0)$ with $l_x=l_y=0.16$\,m.
+
+\subsection{Thrust vector and gimbal angles}
+Thruster $i$ produces thrust magnitude $T_i$ along $Z_{A_i}$. Expressed in $\mathcal F_{B_i}$,
+\begin{equation}\label{eq:thruster}
+\f_i=T_i\,R_y(\eta_{y,i})R_x(\eta_{x,i})\,\ee_3
+=T_i\begin{bmatrix}\cos\eta_{x,i}\sin\eta_{y,i}\\ -\sin\eta_{x,i}\\ \cos\eta_{x,i}\cos\eta_{y,i}\end{bmatrix},
+\qquad
+T_{\min}\le T_i\le T_{\max},\ \ |\eta_{x,i}|\le\sigma_x,\ \ |\eta_{y,i}|\le\sigma_y .
+\end{equation}
+In the body frame ${}^{B}\f_i=R_z(\psi_i)\f_i$. Hence $|f_x|/f_z=\tan\eta_y$ (planar boundary) and $|f_y|/\sqrt{f_x^2+f_z^2}=\tan|\eta_x|$ (quadric-cone boundary).
+
+\subsection{Control effectiveness matrix and wrench mapping}
+Stacking the thrust vectors into the pseudo-force $\f=[\f_1^\top,\dots,\f_N^\top]^\top\in\R^{3N}$, the total body force and torque are
+\begin{equation}
+\F_B=\sum_{i=1}^{N}R_z(\psi_i)\f_i,\qquad
+\tauv_B=\sum_{i=1}^{N}\Big(\hatx{\rr_i}R_z(\psi_i)\f_i+\kappa_i k_m R_z(\psi_i)\f_i\Big),
+\end{equation}
+where $\kappa_i=\pm1$ is the propeller spin direction and $k_m$ the drag-torque coefficient. In linear form,
+\begin{equation}\label{eq:wrench}
+\uu\triangleq\begin{bmatrix}\F_B\\ \tauv_B\end{bmatrix}=M\f,\qquad
+M=\begin{bmatrix}M_f\\ M_\tau\end{bmatrix}=\begin{bmatrix}
+R_z(\psi_1)&\cdots&R_z(\psi_N)\\
+(\hatx{\rr_1}+\kappa_1k_mI_3)R_z(\psi_1)&\cdots&(\hatx{\rr_N}+\kappa_Nk_mI_3)R_z(\psi_N)
+\end{bmatrix}\in\R^{6\times3N}.
+\end{equation}
+The implementation omits the drag torque ($k_m=0$), so the yaw torque is produced entirely by tangential thrust components; the firmware orders the wrench as $[\tauv_B;\F_B]$, whereas we write $[\F_B;\tauv_B]$ throughout. The map is linear in $\f$ and nonlinear in the actuator variables $(T_i,\eta_{x,i},\eta_{y,i})$ through \eqref{eq:thruster}.
+
+\paragraph{Dimensions and expansion ($N=4$).} $M$ is $6\times12$: three force and three torque rows, and $3N=12$ columns, one three-dimensional thrust vector per thruster. The upper block $M_f\in\R^{3\times12}$ sums the thrust vectors expressed in the body frame, and the lower block $M_\tau\in\R^{3\times12}$ gives their moments $\rr_i\times\f_i$ about the CoM:
+\begin{equation}
+\underbrace{\begin{bmatrix}\F_B\\ \tauv_B\end{bmatrix}}_{6\times1}
+=\underbrace{\begin{bmatrix}
+R_z(\psi_1)&R_z(\psi_2)&R_z(\psi_3)&R_z(\psi_4)\\
+\hatx{\rr_1}R_z(\psi_1)&\hatx{\rr_2}R_z(\psi_2)&\hatx{\rr_3}R_z(\psi_3)&\hatx{\rr_4}R_z(\psi_4)
+\end{bmatrix}}_{6\times12}
+\underbrace{\begin{bmatrix}\f_1\\ \f_2\\ \f_3\\ \f_4\end{bmatrix}}_{12\times1}.
+\end{equation}
+For the present vehicle $\psi_i=0$ ($R_z=I_3$) and $z_i=0$, so
+\begin{equation}
+M=\begin{bmatrix}I_3&I_3&I_3&I_3\\ \hatx{\rr_1}&\hatx{\rr_2}&\hatx{\rr_3}&\hatx{\rr_4}\end{bmatrix},\qquad
+\hatx{\rr_i}=\begin{bmatrix}0&0&y_i\\ 0&0&-x_i\\ -y_i&x_i&0\end{bmatrix},
+\end{equation}
+or, in scalar form,
+\begin{equation}
+\F_B=\sum_{i=1}^{4}\f_i,\qquad
+\tau_x=\sum_{i=1}^{4}y_if_{z,i},\qquad
+\tau_y=-\sum_{i=1}^{4}x_if_{z,i},\qquad
+\tau_z=\sum_{i=1}^{4}\big(x_if_{y,i}-y_if_{x,i}\big),
+\end{equation}
+i.e., roll and pitch torques arise from differential vertical thrust and the yaw torque from the tangential part of the lateral components. The thruster positions and firmware indices are listed in Table~\ref{tab:pos}. The TVMD allocator works internally in the FLU frame ($X$ forward, $Y$ left, $Z$ up; $f_z>0$ points up, and FRD commands are converted to FLU before allocation), so the position parameters of the firmware are FLU coordinates; in the conventional FRD body frame of PX4 ($Y$ right, $Z$ down) the signs of $y$ and $z$ flip. $z_i=0$ in both. The mapping was verified with flight data: the FRD roll-torque command correlates with $(u_{m,1}+u_{m,3})-(u_{m,2}+u_{m,4})$ with coefficient $+0.89$ (rolling right requires more thrust on the left), and the pitch-torque command with $(u_{m,1}+u_{m,2})-(u_{m,3}+u_{m,4})$ with coefficient $+0.99$ (pitching up requires more thrust in front).
+\begin{table}[h]
+\centering
+\caption{Thruster positions and firmware indices in the FLU frame (used here and by the allocator) and in the FRD frame.}\label{tab:pos}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & & & \multicolumn{2}{c}{FLU (this work, firmware)} & \multicolumn{2}{c}{FRD (reference)}\\
+\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Location & Thruster $i$ & Module (motor / servos) & $x_i$ (m) & $y_i$ (m) & $x_i$ (m) & $y_i$ (m)\\
+\midrule
+front left  & 1 & MD0 (MAIN1 / AUX1--2) & $+0.16$ & $+0.16$ & $+0.16$ & $-0.16$\\
+front right & 2 & MD1 (MAIN2 / AUX3--4) & $+0.16$ & $-0.16$ & $+0.16$ & $+0.16$\\
+rear left   & 3 & MD2 (MAIN3 / AUX5--6) & $-0.16$ & $+0.16$ & $-0.16$ & $-0.16$\\
+rear right  & 4 & MD3 (MAIN4 / AUX7--8) & $-0.16$ & $-0.16$ & $-0.16$ & $+0.16$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With $\rr_1=(l_x,l_y,0)$, $\rr_2=(l_x,-l_y,0)$, $\rr_3=(-l_x,l_y,0)$, $\rr_4=(-l_x,-l_y,0)$ ($l_x=l_y=0.16$\,m for this vehicle), and columns ordered as $f_{x,1},f_{y,1},f_{z,1},\dots,f_{x,4},f_{y,4},f_{z,4}$,
+\begin{equation}
+M=\left[\begin{array}{ccc|ccc|ccc|ccc}
+1&0&0&1&0&0&1&0&0&1&0&0\\
+0&1&0&0&1&0&0&1&0&0&1&0\\
+0&0&1&0&0&1&0&0&1&0&0&1\\\hline
+0&0&l_y&0&0&-l_y&0&0&l_y&0&0&-l_y\\
+0&0&-l_x&0&0&-l_x&0&0&l_x&0&0&l_x\\
+-l_y&l_x&0&l_y&l_x&0&-l_y&-l_x&0&l_y&-l_x&0
+\end{array}\right].
+\end{equation}
+The PX4 firmware builds the same matrix (also in FLU) in \texttt{getEffectivenessMatrix()}, with the rows ordered as $[\tauv_B;\F_B]$.
+
+
+\subsection{Rigid-body kinematics and dynamics}
+\begin{equation}\label{eq:dyn}
+\dot\p=\vv,\qquad m\dot\vv=R\F_B-mg\ee_3,\qquad
+\dot R=R\hatx{\w},\qquad J\dot\w+\w\times J\w=\tauv_B .
+\end{equation}
+The inertia follows from the parallel-axis theorem,
+\begin{equation}
+J=J_{\mathrm{nav}}+\sum_{i=1}^{N}\Big[J_a+m_a\big(\|\rr_i\|^2I_3-\rr_i\rr_i^\top\big)\Big].
+\end{equation}
+The model neglects gimbal and propeller dynamics (reaction torques, CoM shift, gyroscopic effects); the Gazebo simulation model includes them.
+
+\subsection{Attainable force space (AFS): elliptic-cone approximation}
+The exact admissible set of one thruster, in $\mathcal F_{B_i}$ and by \eqref{eq:thruster}, is
+\begin{equation}\label{eq:Ufi}
+\mathcal U_{f,i}=\Big\{\f:\ |f_x|\le f_z\tan\sigma_y,\ \ |f_y|\le\tan\sigma_x\sqrt{f_x^2+f_z^2},\ \ T_{\min}\le\|\f\|\le T_{\max}\Big\}.
+\end{equation}
+The AFS of the vehicle is approximated by the elliptic cone ($s\in(0,1]$ is a relaxation factor)
+\begin{equation}
+\tilde{\mathcal U}_f=\Big\{\F_B:\ \frac{F_x^2}{c_x(F_z)^2}+\frac{F_y^2}{c_y(F_z)^2}\le s^2,\ F_z\ge0,\ \|\F_B\|\le NT_{\max}\Big\},
+\end{equation}
+\begin{equation}
+c_x(z)=g(n_x,\sigma_y,z)+g(n_y,\sigma_x,z),\quad
+c_y(z)=g(n_x,\sigma_x,z)+g(n_y,\sigma_y,z),\quad
+g(n_k,\sigma,z)=\begin{cases}n_kT_{\max},&\sigma\ge\pi/2,\\ \dfrac{n_k}{N}|z|\tan\sigma,&\text{otherwise},\end{cases}
+\end{equation}
+where $n_x$ and $n_y$ count the thrusters with $\psi_i=0$ and $\psi_i=\pi/2$. For the present vehicle ($n_x=N$),
+\begin{equation}
+\Big(\frac{F_x}{F_z\tan\sigma_y}\Big)^2+\Big(\frac{F_y}{F_z\tan\sigma_x}\Big)^2\le s^2,\qquad \|\F_B\|\le NT_{\max}.
+\end{equation}
+Any $\F_B$ inside this cone is realizable by the equal split $\f_i=\F_B/N$, so the cone is an inner approximation of the AFS. The thrust cone used by the position controller, $\|\F_{B,xy}\|\le\tan\bar\sigma\,F_z$ with $\bar\sigma=\min(\sigma_x,\sigma_y)$, is its inscribed circular cone.
+
+\subsection{Attainable moment space (AMS): ellipsoidal approximation}
+\paragraph{(a) Global analytic ellipsoid} (used for analysis; square frame $|x_i|=|y_i|=\ell_i$, $z_i=0$, $\psi_i=0$, zero thrust lower bound):
+\begin{equation}
+\tilde{\mathcal U}_\tau=\{\tauv:\ \tauv^\top D\tauv\le1\},\quad
+D=\diag(d_x^{-2},d_y^{-2},d_z^{-2}),\quad d_k=\frac{s}{\sqrt2}\bar\tau_k,
+\end{equation}
+\begin{equation}
+\bar\tau_x=T_{\max}\sum_i[y_i]_+,\qquad
+\bar\tau_y=T_{\max}\sum_i[-x_i]_+,\qquad
+\bar\tau_z=T_{\max}\,\phi(\sigma_x,\sigma_y)\sum_i\ell_i,
+\end{equation}
+\begin{equation}
+\phi(\sigma_x,\sigma_y)=\max_{|\eta_x|\le\sigma_x,\,|\eta_y|\le\sigma_y}\big(\cos\eta_x\sin\eta_y+\sin\eta_x\big)
+=\begin{cases}\sqrt{1+\sin^2\sigma_y},&\arctan(1/\sin\sigma_y)\le\sigma_x,\\ \cos\sigma_x\sin\sigma_y+\sin\sigma_x,&\text{otherwise},\end{cases}
+\end{equation}
+with $[\cdot]_+=\max(\cdot,0)$. The coefficient $\phi$ follows from \eqref{eq:thruster}: for fixed $\eta_y$ the optimal $\eta_x$ satisfies $\tan\eta_x^\star=1/\sin\eta_y$, giving $\sqrt{1+\sin^2\eta_y}$, which is then maximized at $\eta_y=\sigma_y$. With $s=1$ the scaling $1/\sqrt2$ was verified numerically to be inscribed for $\sigma_x,\sigma_y\in[10^\circ,60^\circ]$; the provably conservative value is $1/\sqrt3$.
+
+\paragraph{(b) Conditional AMS} (used by the allocator projection; scaled by the current total thrust $F_z$):
+\begin{equation}\label{eq:cams}
+\tilde{\mathcal U}_\tau(F_z)=\Big\{\tauv:\ \Big(\frac{\tau_x}{a_x}\Big)^2+\Big(\frac{\tau_y}{a_y}\Big)^2+\Big(\frac{\tau_z}{a_z}\Big)^2\le s_\tau^2\Big\},
+\end{equation}
+\begin{equation}
+a_x=\bar\ell_y\,\mu(F_z),\quad a_y=\bar\ell_x\,\mu(F_z),\quad
+\mu(F_z)=\max\big(\min(F_z-NT_{\min},\,NT_{\max}-F_z),\,0\big),\quad
+a_z=\sum_i\max_{\f_i\in\mathcal U_{f,i},\,f_{z,i}=F_z/N}|x_if_{y,i}-y_if_{x,i}|,
+\end{equation}
+where $a_x,a_y$ are the roll/pitch torques available from differential thrust, $a_z$ is the maximum yaw torque from tangential components at $f_{z,i}=F_z/N$ (computed numerically), and $s_\tau$ is a safety factor ($0.7$ in the implementation).
+
+%==========================================================================
+\section{Control}
+
+\subsection{Position controller}
+
+\subsubsection{PD control with feedforward}
+\begin{equation}
+\ee_p=\p_r-\p,\qquad \ee_v=\sat(\vv_r)-\vv,
+\end{equation}
+\begin{equation}\label{eq:force}
+\f_d=m\big(\mathbf a_r+g\ee_3+K_p\ee_p+K_v\ee_v\big),\qquad
+\f_r=m\big(\mathbf a_r+g\ee_3\big),
+\end{equation}
+where $\f_r$ is the nominal force (gravity compensation and acceleration feedforward) and $\f_d$ the desired force. Between setpoint updates the reference is extrapolated by a first-order hold, $\p_r\leftarrow\p_r+\vv_r\Delta+\tfrac12\mathbf a_r\Delta^2$, $\vv_r\leftarrow\vv_r+\mathbf a_r\Delta$, $\Delta\le\Delta_{\max}$.
+
+\subsubsection{World-to-body force transformation}
+\begin{equation}
+\bb=\frac{1}{F_{\max}}R^\top\f_d .
+\end{equation}
+Using the measured attitude $R$ decouples translation from attitude.
+
+\subsubsection{Prioritized force saturation}
+\begin{enumerate}
+\item[(a)] Laterally bounded box: $|b_x|,|b_y|\le\beta_{xy}$, $b_{\min}\le b_z\le b_{\max}$.
+\item[(b)] Vertical priority: if the lateral components were clipped and $R_{33}>0.5$, $b_z$ is re-solved so that the world vertical force is preserved,
+\begin{equation}
+b_z=\frac{\bar f_{d,z}-R_{31}b_x-R_{32}b_y}{R_{33}},\qquad \bar f_{d,z}=\frac{(\f_d)_z}{F_{\max}}.
+\end{equation}
+\item[(c)] Lift floor: while clipped, $b_z\ge\rho_{\min}b_h$ with $b_h=mg/F_{\max}$.
+\item[(d)] Thrust cone: $\|\bb_{xy}\|\le\tan\bar\sigma\,b_z$; if violated, $\bb_{xy}$ is scaled down with its direction kept and (b)--(c) are applied again.
+\end{enumerate}
+The output is $\F_B=F_{\max}\bb$.
+
+\subsection{Attitude controller}
+
+\subsubsection{Attitude angle constraint regulator}
+Let $\tb_r=R_r\ee_3$ be the thrust axis of the reference attitude and $\angle(\mathbf a,\mathbf b)=\atantwo(\|\mathbf a\times\hat{\mathbf b}\|,\,\mathbf a^\top\hat{\mathbf b})$.
+
+\paragraph{Attitude yield (feasibility, nominal force only).}
+\begin{equation}
+\theta_1=\angle(\tb_r,\f_r),\qquad
+\varphi_1=\max(\theta_1-\sigma_Y,0),\qquad
+\tb_1=\Rot\!\Big(\frac{\tb_r\times\f_r}{\|\tb_r\times\f_r\|},\,\varphi_1\Big)\tb_r,
+\end{equation}
+where $\sigma_Y$ is the admissible angle between the attitude and the nominal force. $\tb_1$ is the minimal rotation of $\tb_r$ onto the cone of half-angle $\sigma_Y$ about $\f_r$.
+
+\paragraph{Drift protection (low-pass filtered desired force).}
+\begin{equation}
+\dot{\bar\f}_d=\frac{1}{\tau_f}(\f_d-\bar\f_d),\qquad
+\theta_2=\angle(\tb_1,\bar\f_d),\qquad
+\varphi_2^\star=\max\big(\theta_2-(\bar\sigma+\delta),0\big),
+\end{equation}
+\begin{equation}
+\varphi_2\leftarrow\begin{cases}\varphi_2^\star,&\varphi_2^\star\ge\varphi_2,\\ \max(\varphi_2^\star,\varphi_2-\rho\Delta t),&\text{otherwise},\end{cases}\qquad \varphi_2\le\theta_2,
+\end{equation}
+\begin{equation}
+\tb_d=\Rot\!\Big(\frac{\tb_1\times\bar\f_d}{\|\tb_1\times\bar\f_d\|},\,\varphi_2\Big)\tb_1,\qquad
+\angle(\tb_d,\ee_3)\le\max\big(\theta_{\max},\angle(\tb_1,\ee_3)\big),
+\end{equation}
+with $\tau_f=0.3$\,s, $\delta=15^\circ$, recovery rate $\rho$, and tilt cap $\theta_{\max}$ (enforced by bisection). The desired attitude $R_d$ keeps the reference yaw $\psi_r$; roll and pitch are recovered from $\tb_d$.
+
+\subsubsection{Geometric PD control on $\SO$}
+\paragraph{Full control law (used for analysis).}
+\begin{equation}
+\ee_R=\tfrac12\veemap{R_d^\top R-R^\top R_d},\qquad \ee_\omega=\w-R^\top R_d\w_d,
+\end{equation}
+\begin{equation}\label{eq:torque}
+\tauv_B=-k_R\ee_R-k_\omega\ee_\omega+\w\times J\w-J\big(\hatx{\w}R^\top R_d\w_d-R^\top R_d\dot\w_d\big),
+\end{equation}
+where $\hatx{\w_d}=R_d^\top\dot R_d$. Since $R_d$ is determined by $R_r$ and $\f_r$, $\w_d$ and $\dot\w_d$ can be obtained analytically from the reference ($R_r$, $\mathbf a_r$, $\dot{\mathbf a}_r$) or by numerical differentiation of $R_d$.
+
+\paragraph{Implemented simplification.} The flight firmware uses
+\begin{equation}
+\tauv_B^{\mathrm{imp}}=-J\big(K_R\ee_R+K_\omega\w\big),
+\end{equation}
+i.e., (i) the gyroscopic term $\w\times J\w$ is not compensated; (ii) no angular-velocity or angular-acceleration feedforward is used, $\w_d=\dot\w_d=\mathbf 0$; (iii) the gains are $JK_R$, $JK_\omega$ with diagonal $K_R,K_\omega$, normalized by $\tau_{\max}$ and saturated to $[-1,1]$. The analysis below treats the full law as the nominal system and (i)--(ii) as perturbations (Corollary~\ref{cor:robust}).
+
+%--------------------------------------------------------------------------
+\subsection{Stability analysis}
+
+\paragraph{Error dynamics.} Let $\ee_p=\p_r-\p$, $\ee_v=\vv_r-\vv$. If the delivered wrench equals the command ($R\F_B=\f_d$ and $\tauv_B$ as in \eqref{eq:torque}), substituting into \eqref{eq:dyn} gives
+\begin{equation}\label{eq:E1}
+\dot\ee_p=\ee_v,\qquad \dot\ee_v=-K_p\ee_p-K_v\ee_v,
+\end{equation}
+\begin{equation}\label{eq:E2}
+\dot\ee_R=\tfrac12\big(\tr(R^\top R_d)I-R^\top R_d\big)\ee_\omega,\qquad
+J\dot\ee_\omega=-k_R\ee_R-k_\omega\ee_\omega .
+\end{equation}
+Because the force is projected with the measured attitude, \eqref{eq:E1} and \eqref{eq:E2} are fully decoupled.
+
+\begin{assumption}[Reference]\label{as:ref}
+$\p_r,\vv_r,\mathbf a_r,\dot{\mathbf a}_r$ are bounded; $R_d(t)$ is piecewise continuously differentiable with $\|\w_d\|\le\bar\omega_d$ and $\|\dot\w_d\|\le\bar{\dot\omega}_d$.
+\end{assumption}
+\begin{assumption}[Nominal feasibility]\label{as:nom}
+$0<\underline f_r\le\|\f_r\|\le\bar f_r$ and $\sigma_Y<\bar\sigma$.
+\end{assumption}
+\begin{assumption}[Consistent parameters]\label{as:par}
+Controller and allocator use the same $m$, $F_{\max}$, $J$ and thruster model, so the allocator realizes the wrench map \eqref{eq:wrench}.
+\end{assumption}
+
+\begin{proposition}[Wrench preservation]\label{prop:wrench}
+If $\uu_r\in\tilde{\mathcal U}_f\times\tilde{\mathcal U}_\tau(F_z)$, the allocation of Section~\ref{sec:ca} yields $M\f=\uu_r$.
+\end{proposition}
+\begin{proof}
+The projection is inactive, so $\uu_d=\uu_r$. The torque-free baseline gives $M\f^{(0)}=[\uu_{f,d};\mathbf 0]$. Each TWA step realizes $d\,\uu_\Delta$ exactly; since $\uu_r$ is attainable, $c=1$ and $M\f=\uu_r$. PTE is not executed when $c=1$. The inward-tilt step adds $k\beta\hat{\mathbf n}_{\mathrm{in}}\in\mathcal N(M)$ and leaves $M\f$ unchanged.
+\end{proof}
+
+\begin{lemma}[Feasible set]\label{lem:feasible}
+Let $\Delta\f=m(K_p\ee_p+K_v\ee_v)$, $\Psi(R,R_d)=\tfrac12\tr(I-R_d^\top R)$, $\vartheta_R=\arccos(1-\Psi)$, and
+\begin{equation}
+\Omega=\Big\{(\ee_p,\ee_v,R,\ee_\omega):\ \|\Delta\f\|\le\varepsilon_f,\ \vartheta_R\le\bar\vartheta_R,\ \|\tauv_B\|\le\underline\tau\Big\},
+\end{equation}
+with $\varepsilon_f,\bar\vartheta_R,\underline\tau>0$ satisfying
+\begin{equation}\label{eq:margins}
+\sigma_Y+\bar\vartheta_R+\arcsin\frac{\varepsilon_f}{\underline f_r}\le\bar\sigma,\qquad
+(\bar f_r+\varepsilon_f)\sin\bar\sigma\le\beta_{xy}F_{\max},\qquad
+\sigma_Y+\arcsin\frac{\varepsilon_f+\tau_f\sup\|\dot\f_r\|}{\underline f_r}<\bar\sigma+\delta,
+\end{equation}
+and $\underline\tau$ the smallest semi-axis of \eqref{eq:cams} times $s_\tau$. Then in $\Omega$: (a) the box, vertical priority and thrust cone are inactive and $R\F_B=\f_d$; (b) the drift protection is inactive, so $R_d$ depends only on $R_r$ and $\f_r$; (c) $\uu_r$ is attainable and, by Proposition~\ref{prop:wrench}, $M\f=\uu_r$.
+\end{lemma}
+\begin{proof}[Proof sketch]
+The attitude yield guarantees $\angle(R_d\ee_3,\f_r)\le\sigma_Y$. By the triangle inequality,
+$\angle(R\ee_3,\f_d)\le\angle(R\ee_3,R_d\ee_3)+\angle(R_d\ee_3,\f_r)+\angle(\f_r,\f_d)\le\bar\vartheta_R+\sigma_Y+\arcsin(\varepsilon_f/\underline f_r)\le\bar\sigma$, so the thrust cone is inactive; the lateral body component is at most $\|\f_d\|\sin\bar\sigma\le\beta_{xy}F_{\max}$, so the box and the vertical priority are inactive. The filtered force differs from $\f_r$ by at most $\varepsilon_f+\tau_f\sup\|\dot\f_r\|$, hence $\theta_2<\bar\sigma+\delta$.
+\end{proof}
+
+\begin{theorem}[Local exponential stability]\label{thm:local}
+Under Assumptions~\ref{as:ref}--\ref{as:par}, consider the full control law \eqref{eq:force}, \eqref{eq:torque} with the allocation of Section~\ref{sec:ca}. Choose
+\begin{equation}
+0<c_1<\min\Big\{\sqrt{\underline k_p},\ \frac{4\underline k_p\underline k_v}{4\underline k_p+\bar k_v^2}\Big\},\qquad
+0<c_2<\min\Big\{k_\omega,\ \frac{4k_\omega k_R\lambda_{\min}(J)^2}{k_\omega^2\lambda_{\max}(J)+4k_R\lambda_{\min}(J)^2},\ \sqrt{k_R\lambda_{\min}(J)}\Big\},
+\end{equation}
+where $\underline k_p,\bar k_p,\underline k_v,\bar k_v$ are the extreme diagonal entries of $K_p,K_v$, and let
+\begin{equation}
+\mathcal V=\underbrace{\tfrac12\ee_p^\top K_p\ee_p+\tfrac12\|\ee_v\|^2+c_1\ee_p^\top\ee_v}_{\mathcal V_1}
++\underbrace{\tfrac12\ee_\omega^\top J\ee_\omega+k_R\Psi(R,R_d)+c_2\ee_R^\top\ee_\omega}_{\mathcal V_2}.
+\end{equation}
+If $\mathcal L_\nu=\{\mathcal V\le\nu\}\subset\Omega$ and
+\begin{equation}\label{eq:lee}
+\Psi(R(0),R_d(0))<\psi_2<2,\qquad
+\|\ee_\omega(0)\|^2<\frac{2k_R}{\lambda_{\max}(J)}\big(\psi_2-\Psi(R(0),R_d(0))\big),
+\end{equation}
+then $\mathcal L_\nu$ is positively invariant and the zero equilibrium $(\ee_p,\ee_v,\ee_R,\ee_\omega)=\mathbf 0$ is exponentially stable with a region of attraction containing $\mathcal L_\nu$.
+\end{theorem}
+\begin{proof}
+By Lemma~\ref{lem:feasible} all saturations and the drift protection are inactive in $\Omega$, so the closed loop is \eqref{eq:E1}--\eqref{eq:E2}. Let $\z_1=[\|\ee_p\|,\|\ee_v\|]^\top$ and $\z_2=[\|\ee_R\|,\|\ee_\omega\|]^\top$. For translation,
+\begin{equation}
+\dot{\mathcal V}_1=-\ee_v^\top(K_v-c_1I)\ee_v-c_1\ee_p^\top K_p\ee_p-c_1\ee_p^\top K_v\ee_v\le-\z_1^\top W_1\z_1,\qquad
+W_1=\begin{bmatrix}c_1\underline k_p&-\tfrac{c_1\bar k_v}{2}\\ -\tfrac{c_1\bar k_v}{2}&\underline k_v-c_1\end{bmatrix},
+\end{equation}
+and $\z_1^\top M_{11}\z_1\le\mathcal V_1\le\z_1^\top M_{12}\z_1$ with
+$M_{11}=\tfrac12\begin{bsmallmatrix}\underline k_p&-c_1\\-c_1&1\end{bsmallmatrix}$, $M_{12}=\tfrac12\begin{bsmallmatrix}\bar k_p&c_1\\c_1&1\end{bsmallmatrix}$.
+For attitude (Lee et al., 2010, Prop.~1), for $\Psi<\psi_2$,
+\begin{equation}
+\z_2^\top M_{21}\z_2\le\mathcal V_2\le\z_2^\top M_{22}\z_2,\qquad \dot{\mathcal V}_2\le-\z_2^\top W_2\z_2,
+\end{equation}
+\begin{equation}
+M_{21}=\tfrac12\begin{bmatrix}k_R&-c_2\\-c_2&\lambda_{\min}(J)\end{bmatrix},\quad
+M_{22}=\tfrac12\begin{bmatrix}\frac{2k_R}{2-\psi_2}&c_2\\c_2&\lambda_{\max}(J)\end{bmatrix},\quad
+W_2=\begin{bmatrix}\frac{c_2k_R}{\lambda_{\max}(J)}&-\frac{c_2k_\omega}{2\lambda_{\min}(J)}\\-\frac{c_2k_\omega}{2\lambda_{\min}(J)}&k_\omega-c_2\end{bmatrix}.
+\end{equation}
+The bounds on $c_1,c_2$ make all these matrices positive definite. With $\z=[\z_1;\z_2]$,
+$\underline\mu\|\z\|^2\le\mathcal V\le\bar\mu\|\z\|^2$ and $\dot{\mathcal V}\le-\lambda_W\|\z\|^2$, where $\underline\mu$ ($\bar\mu$) is the smallest (largest) eigenvalue of $M_{11},M_{21}$ ($M_{12},M_{22}$) and $\lambda_W=\min(\lambda_{\min}(W_1),\lambda_{\min}(W_2))$. Since $\dot{\mathcal V}<0$, $\mathcal L_\nu$ is positively invariant, trajectories remain in $\Omega$, Lemma~\ref{lem:feasible} keeps holding, and
+\begin{equation}
+\|\z(t)\|\le\sqrt{\bar\mu/\underline\mu}\,\|\z(0)\|\,e^{-\frac{\lambda_W}{2\bar\mu}t}. \qedhere
+\end{equation}
+\end{proof}
+
+\begin{corollary}[Robustness to the implemented law]\label{cor:robust}
+Write $\tauv_B^{\mathrm{imp}}=\tauv_B-\bm\Delta$ with
+\begin{equation}
+\bm\Delta=\underbrace{\w\times J\w}_{\Delta_1}\ \underbrace{-J\big(\hatx{\w}R^\top R_d\w_d-R^\top R_d\dot\w_d\big)}_{\Delta_2}\ \underbrace{+\,k_\omega R^\top R_d\w_d}_{\Delta_3},
+\end{equation}
+so that $J\dot\ee_\omega=-k_R\ee_R-k_\omega\ee_\omega-\bm\Delta$. Since $\|\Delta_1\|\le\lambda_{\max}(J)\|\w\|^2$, there exist $\gamma_1,\gamma_0\ge0$ with $\|J^{-1}\bm\Delta\|\le\gamma_1\|\z\|^2+\gamma_0$ and $\gamma_0=O(\bar\omega_d+\bar{\dot\omega}_d)$. With $\|\partial\mathcal V_2/\partial\ee_\omega\|\le\kappa\|\z\|$,
+\begin{equation}
+\dot{\mathcal V}\le-\lambda_W\|\z\|^2+\kappa\gamma_1\|\z\|^3+\kappa\gamma_0\|\z\|.
+\end{equation}
+(a) If $R_d$ is constant ($\gamma_0=0$), the origin remains locally exponentially stable for $\|\z\|<\lambda_W/(\kappa\gamma_1)$ with $\mathcal L_\nu\subset\Omega$; the gyroscopic term only shrinks the region of attraction.
+(b) If $R_d$ varies ($\gamma_0>0$) and $\gamma_0$ is small enough that the bound below lies inside the region of attraction and $\Omega$, the errors are uniformly ultimately bounded,
+\begin{equation}
+\limsup_{t\to\infty}\|\z(t)\|\le\sqrt{\frac{\bar\mu}{\underline\mu}}\,\frac{\kappa\gamma_0}{\vartheta\lambda_W},\qquad\vartheta\in(0,1),
+\end{equation}
+by the vanishing and nonvanishing perturbation results of Khalil (\emph{Nonlinear Systems}, Lemmas~9.1--9.2, Theorem~4.18).
+\end{corollary}
+
+\begin{remark}[Implemented gain structure]
+The implemented gains $JK_R$, $JK_\omega$ are diagonal but not scalar, whereas the $\Psi$-based argument of Theorem~\ref{thm:local} requires a scalar $k_R$. For diagonal gains, linearizing \eqref{eq:E2} at the origin gives $J\dot\ee_\omega=-JK_R\ee_R-JK_\omega\ee_\omega$, $\dot\ee_R=\ee_\omega$, i.e., decoupled second-order systems with positive gains, hence local exponential stability. A large-region result can be retained with the weighted error function $\Psi_G=\tfrac12\tr\big(G(I-R_d^\top R)\big)$.
+\end{remark}
+
+\begin{remark}[Measured perturbation size]
+From flight logs (30$^\circ$ cone and roll/pitch-forward), $J\approx\diag(0.038,0.042,0.071)$\,kg\,m$^2$; the 99th percentile of $\|\Delta_1\|$ is about $0.003$\,Nm (maximum $0.016$\,Nm), below 2\% of the commanded torque (99th percentile $0.36$--$0.99$\,Nm). $\Delta_2$ is estimated at the $10^{-2}$\,Nm level. $\Delta_3=k_\omega R^\top R_d\w_d$ is estimated to reach the $0.2$\,Nm level when tracking fast attitude references and is the main source of attitude lag, which is compensated in the experiments by a per-axis lead in the trajectory planner.
+\end{remark}
+
+\begin{remark}[Behavior under saturation]\label{rem:sat}
+Outside $\Omega$ the prioritized force saturation is active and Theorem~\ref{thm:local} does not guarantee exponential convergence. However, (i) the vertical priority keeps the world vertical force at its commanded value, so the altitude error dynamics are unaffected by lateral clipping; (ii) the drift-protection angle $\theta_2$ increases monotonically with the position error, which bounds the drift. In the 30$^\circ$ roll/pitch-forward flight the maximum position error was 7\,cm. Under simplifying assumptions, convergence under saturation follows from Proposition~\ref{prop:satpd}.
+\end{remark}
+
+\begin{remark}[Numerical region of attraction]\label{rem:roa}
+With $m=1.76$\,kg (from hover thrust), $\|\mathbf a_r\|\le0.5$\,m/s$^2$ ($\underline f_r=16.4$\,N, $\bar f_r=18.2$\,N), $\|\dot\f_r\|\le2.2$\,N/s, $K_p=\diag(16,25,20)$, $K_v=\diag(8,10,10)$, $K_R=50$, $K_\omega\in[8,15]$, $\beta_{xy}F_{\max}=10.8$\,N, $\delta=15^\circ$, $\tau_f=0.3$\,s, $\underline\tau=0.7\times2.44=1.71$\,Nm, splitting the margin $\bar\sigma-\sigma_Y$ equally between $\bar\vartheta_R$ and $\arcsin(\varepsilon_f/\underline f_r)$, and $c_1=1.56$, $c_2=1.21$:
+\begin{center}
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+$\bar\sigma$ & $\sigma_Y$ & $\bar\vartheta_R$ & $\varepsilon_f$ (N) & $|e_{p,i}|$ ($\ee_v=\mathbf 0$) & $|e_{v,i}|$ ($\ee_p=\mathbf 0$) & $\|\ee_\omega\|_{\max}$\\
+\midrule
+30$^\circ$ & 0$^\circ$ (hover) & 15$^\circ$\,* & 3.45 & 4.8 / 3.9 / 4.3 cm & 0.19 m/s & 1.85 rad/s\,*\\
+30$^\circ$ & 20$^\circ$ & 5.0$^\circ$ & 1.43 & 2.0 / 1.6 / 1.8 cm & 0.08 m/s & 0.62 rad/s\\
+30$^\circ$ & 25$^\circ$ & 2.5$^\circ$ & 0.71 & 1.0 / 0.8 / 0.9 cm & 0.04 m/s & 0.31 rad/s\\
+30$^\circ$ & 30$^\circ$ & -- & -- & empty & empty & --\\
+28$^\circ$ & 20$^\circ$ & 4.0$^\circ$ & 1.14 & 1.6 / 1.3 / 1.4 cm & 0.06 m/s & 0.49 rad/s\\
+28$^\circ$ & 25$^\circ$ & 1.5$^\circ$ & 0.43 & 0.6 / 0.5 / 0.5 cm & 0.02 m/s & 0.19 rad/s\\
+\bottomrule
+\end{tabular}
+\end{center}
+($\bar\sigma=30^\circ$ is the firmware value and $28^\circ$ the measured travel of the $y$ servo. *The torque bound in this row, $2.9$\,Nm, exceeds $\underline\tau$; the attitude share must be reduced, e.g., to $\bar\vartheta_R\approx8^\circ$.) Two observations: (i) the region of attraction shrinks to zero as $\sigma_Y\to\bar\sigma$ and Lemma~\ref{lem:feasible} fails at $\sigma_Y=\bar\sigma$, consistent with the $y$-servo saturation observed at 30$^\circ$, so $\sigma_Y$ must stay strictly below $\bar\sigma$ with margin; (ii) the estimate relies on worst-case angle inequalities and Lyapunov sublevel sets and is conservative: tracking errors of a few centimeters in flight exceed it, yet converge without saturation.
+\end{remark}
+
+\subsubsection{Cascade structure: attitude converges first, then position}
+Theorem~\ref{thm:local} restricts the attitude error to $\bar\vartheta_R$ (a few degrees) so that translation never saturates, which is conservative. The attitude is driven by torque only, so its error dynamics are unaffected by force saturation, which acts on translation through the force error $\bm\gamma=R\F_B-\f_d$:
+\begin{equation}\label{eq:E3}
+\dot\ee_p=\ee_v,\qquad m\dot\ee_v=-m(K_p\ee_p+K_v\ee_v)-\bm\gamma .
+\end{equation}
+\begin{assumption}[Torque feasibility]\label{as:torque}
+Along closed-loop trajectories $\tauv_B\in\tilde{\mathcal U}_\tau(F_z)$, and the drift protection is inactive ($R_d$ depends only on $R_r$ and $\f_r$).
+\end{assumption}
+\begin{theorem}[Cascade stability]\label{thm:cascade}
+Under Assumptions~\ref{as:ref}--\ref{as:torque}, if the attitude initial condition satisfies \eqref{eq:lee}, then: (a) $(\ee_R,\ee_\omega)\to\mathbf 0$ exponentially, independently of force saturation; (b) there is a finite $T^\star$ such that $\vartheta_R(t)\le\bar\vartheta_R$ for $t\ge T^\star$; (c) if the translational error lies in $\{\mathcal V_1\le\nu_1\}$ at $T^\star$, no saturation occurs afterwards and all errors converge exponentially to zero.
+\end{theorem}
+\begin{proof}[Proof sketch]
+(a) \eqref{eq:E2} does not contain $\bm\gamma$ and the torque is delivered exactly by Assumption~\ref{as:torque}, so the result of Lee et al.\ applies. (b) From $\Psi(t)\le\alpha e^{-\beta t}\Psi(0)$, take $T^\star=\beta^{-1}\ln\big(\alpha\Psi(0)/(1-\cos\bar\vartheta_R)\big)$. (c) On $[0,T^\star]$, $\|\bm\gamma\|\le\|\f_d\|$ is bounded and \eqref{eq:E3} is a Hurwitz linear system with bounded input, so the translational error stays bounded in finite time; for $t\ge T^\star$, Lemma~\ref{lem:feasible} gives $\bm\gamma=\mathbf 0$ and Theorem~\ref{thm:local} applies.
+\end{proof}
+For example, a reference change from $-30^\circ$ to $30^\circ$ roll (initial attitude error $60^\circ$) with both attitudes inside $\sigma_Y$ always converges in attitude; the position may deviate during the rotation and converges afterwards.
+
+\subsubsection{Position convergence under saturation}
+\begin{proposition}[Global asymptotic convergence of saturated PD]\label{prop:satpd}
+Consider the simplified model with the attitude fixed at $R_d$, a constant reference ($\mathbf a_r=\mathbf 0$), scalar gains $K_p=k_pI$, $K_v=k_vI$, and a feasible feedback-force set containing a ball of radius $\rho>0$ about the nominal force ($\rho=\underline f_r\sin(\bar\sigma-\sigma_Y)$ is a conservative value), with the direction-preserving saturation $\sat_\rho(\uu)=\uu\min(1,\rho/\|\uu\|)$:
+\begin{equation}
+\ddot\ee_p=-\tfrac1m\sat_\rho\big(m(k_p\ee_p+k_v\dot\ee_p)\big).
+\end{equation}
+Then $(\ee_p,\dot\ee_p)=\mathbf 0$ is globally asymptotically stable, and the convergence is exponential once the region of attraction of Theorem~\ref{thm:local} is reached.
+\end{proposition}
+\begin{proof}
+Let $\mathbf y=k_p\ee_p+k_v\dot\ee_p$, $\bm\sigma(\mathbf y)=\tfrac1m\sat_\rho(m\mathbf y)$, and the radial function $\Phi(\mathbf y)=\int_0^{\|\mathbf y\|}\|\bm\sigma(s\hat{\mathbf y})\|ds$ with $\nabla\Phi=\bm\sigma(\mathbf y)$. Take $\mathcal W=\Phi(\mathbf y)+\frac{k_p}{2}\|\dot\ee_p\|^2$. Then
+$\dot{\mathcal W}=\bm\sigma^\top(k_p\dot\ee_p+k_v\ddot\ee_p)+k_p\dot\ee_p^\top\ddot\ee_p=-k_v\|\bm\sigma(\mathbf y)\|^2\le0$.
+$\mathcal W$ is radially unbounded since $\Phi$ grows linearly in $\|\mathbf y\|$. $\dot{\mathcal W}\equiv0$ implies $\mathbf y\equiv\mathbf 0$, hence $\ddot\ee_p=\mathbf 0$, $\dot{\mathbf y}=k_p\dot\ee_p=\mathbf 0$, and $\dot\ee_p=\ee_p=\mathbf 0$. LaSalle's invariance principle concludes the proof.
+\end{proof}
+\begin{remark}
+During saturation the error is pulled back at roughly constant acceleration $\rho/m$ (nearly linear decrease) and becomes exponential only inside the region of attraction, i.e., global asymptotic plus local exponential convergence. Proposition~\ref{prop:satpd} excludes the drift protection, which tilts the vehicle toward the feedback force for large errors and intuitively helps convergence. With unequal diagonal gains the direction-preserving projection couples the axes and the proof does not apply directly; with an axis-wise box saturation the same Lyapunov function applies per axis.
+\end{remark}
+
+\subsubsection{Infeasible attitude references}
+\begin{corollary}[Infeasible reference]\label{cor:infeasible}
+Let $\sigma_Y$ be smaller than the actually achievable tilt ($\sigma_Y<\bar\sigma$ with $\bar\sigma$ the real servo travel). If the reference thrust axis and the nominal force satisfy $\theta_1>\sigma_Y$, the attitude yield sets $R_d\ne R_r$ with $\angle(R_d\ee_3,\f_r)=\sigma_Y$, and Theorems~\ref{thm:local}--\ref{thm:cascade} hold with respect to $R_d$:
+\begin{equation}
+\ee_R\to\mathbf 0\ (\text{w.r.t.\ }R_d),\qquad \ee_p,\ee_v\to\mathbf 0,\qquad
+\vartheta(R_d,R_r)\to\max(\theta_1-\sigma_Y,0).
+\end{equation}
+For instance, a $40^\circ$ roll reference in hover with $\sigma_Y=30^\circ$ yields a $30^\circ$ attitude, converging position, and a $10^\circ$ residual with respect to the reference. If $\sigma_Y$ exceeds the achievable tilt, Lemma~\ref{lem:feasible} fails, $R_d$ itself is infeasible, and repeated saturation occurs (bounded drift without convergence), which is outside the guarantees.
+\end{corollary}
+
+\subsubsection{The attitude constraint regulator guarantees bounded position}
+We show, for a planar quasi-static model, that the attitude constraint regulator (attitude yield and drift protection) keeps the position bounded, and that without it the position diverges.
+
+\begin{assumption}[Planar quasi-static model]\label{as:planar}
+(i) Roll plane only, constant reference ($\mathbf a_r=\mathbf 0$), and the vertical priority keeps the world vertical force at $mg$; (ii) ideal attitude tracking $R=R_d$ (the attitude loop is much faster than translation, Theorem~\ref{thm:cascade}(a)); (iii) no low-pass filter and no recovery rate limit in the drift protection ($\tau_f\to0$, $\rho\to\infty$); (iv) the servos can deflect by $\sigma_s$ (possibly smaller than $\sigma_Y$, i.e., the reference may be infeasible), with $\bar\sigma+\delta<\pi/2$ and $\theta_{\max}+\sigma_s<\pi/2$.
+\end{assumption}
+Let $e=p_r-p$, $y=k_pe+k_v\dot e$, and $\psi_F=\arctan(y/g)$. Under Assumption~\ref{as:planar} the desired attitude depends only on $y$:
+\begin{equation}
+\phi_1=\sat_{\sigma_Y}(\phi_r),\qquad
+\phi(y)=\begin{cases}\phi_1,&|\phi_1-\psi_F|\le\bar\sigma+\delta,\\ \sat_{\theta_{\max}}\big(\psi_F-\sgn(\psi_F-\phi_1)(\bar\sigma+\delta)\big),&\text{otherwise},\end{cases}
+\end{equation}
+and the servo travel limits the thrust angle to
+$\theta_T(y)=\clamp\big(\psi_F,\ \phi(y)-\sigma_s,\ \phi(y)+\sigma_s\big)$. Hence
+\begin{equation}\label{eq:E4}
+\ddot e=-h(y),\qquad h(y)=g\tan\theta_T(y),
+\end{equation}
+where $h$ contains the effects of the attitude yield, the drift protection and the force saturation.
+
+\begin{proposition}[Boundedness]\label{prop:bounded}
+Under Assumption~\ref{as:planar}, let $h$ be bounded and suppose there exist $y_0\ge0$ and $h_0>0$ such that
+\begin{equation}\label{eq:S}
+y\,h(y)>0\quad\text{and}\quad|h(y)|\ge h_0,\qquad\forall\,|y|>y_0 .
+\end{equation}
+Then all trajectories of \eqref{eq:E4} are bounded and converge to the equilibrium set $\{(y^\star/k_p,0):h(y^\star)=0\}$; if $h$ has a unique zero, they converge to a single equilibrium.
+\end{proposition}
+\begin{proof}
+Take $\mathcal W(e,\dot e)=\int_0^{y}h(s)\,ds+\frac{k_p}{2}\dot e^2$ with $y=k_pe+k_v\dot e$. By \eqref{eq:S}, $\int_0^yh$ grows at least like $h_0(|y|-y_0)$ for $|y|>y_0$ and is bounded for $|y|\le y_0$, so $\mathcal W$ is bounded below and radially unbounded in $(e,\dot e)$. Along \eqref{eq:E4},
+\begin{equation}
+\dot{\mathcal W}=h(y)(k_p\dot e+k_v\ddot e)+k_p\dot e\ddot e=k_ph\dot e-k_vh^2-k_p\dot eh=-k_v\,h(y)^2\le0 .
+\end{equation}
+Hence $\mathcal W(t)\le\mathcal W(0)$ and trajectories are bounded. By LaSalle's principle they converge to the largest invariant set in $\{h(y)\equiv0\}$, where $\ddot e=0$ and $\dot y=k_p\dot e$ must keep $h(y)=0$; thus $\dot e=0$ (otherwise $y$ leaves the bounded zero set) and $e=y^\star/k_p$.
+\end{proof}
+
+\begin{corollary}[Three cases]\label{cor:cases}
+Under Assumption~\ref{as:planar}:
+\begin{enumerate}
+\item[(a)] \emph{Attitude yield with $\sigma_Y<\sigma_s$ (feasible, or yielded to feasible).} $|\phi_1|<\sigma_s$, so $0$ lies inside $[\phi-\sigma_s,\phi+\sigma_s]$, $\theta_T$ has the sign of $\psi_F$, $h$ vanishes only at $y=0$, and $y\,h(y)>0$ for all $y\ne0$ (the drift protection only moves $\phi$ toward $\psi_F$). By Proposition~\ref{prop:bounded} the position converges to zero, consistent with Proposition~\ref{prop:satpd}. If $\sigma_Y=\sigma_s$, $h$ may vanish on an interval and a nonzero offset may remain; hence $\sigma_Y$ should be strictly smaller than $\sigma_s$.
+\item[(b)] \emph{Drift protection only, $\sigma_Y>\sigma_s$.} For small $|y|$, $\phi=\phi_1$ and $\theta_T=\phi_1-\sigma_s>0$ points the wrong way; for large $|y|$ the drift protection enforces $|\phi-\psi_F|\le\bar\sigma+\delta$, so $\theta_T$ and $\psi_F$ share their sign and \eqref{eq:S} holds. The position is bounded and converges to the offset
+\begin{equation}
+e^\star=\frac{y^\star}{k_p},\qquad y^\star=-g\tan(\bar\sigma+\delta-\sigma_s)\quad(\phi_1>0),
+\end{equation}
+i.e., once the drift protection is active, the desired force must deviate by $\bar\sigma+\delta-\sigma_s$ for the actual thrust to be vertical. For $\psi_F>\phi_1-\bar\sigma-\delta$ the drift protection is inactive and $\theta_T\ge\phi_1-\sigma_s>0$, so there is no other zero and the equilibrium is unique.
+\item[(c)] \emph{Neither, with an infeasible reference ($|\phi_r|>\sigma_s$).} $\phi\equiv\phi_r$ and $\theta_T\in[\phi_r-\sigma_s,\phi_r+\sigma_s]$ has a constant sign, so \eqref{eq:S} fails. For $\phi_r>\sigma_s$, $\ddot e=-h\le-g\tan(\phi_r-\sigma_s)<0$ and
+\begin{equation}
+e(t)\le e(0)+\dot e(0)t-\tfrac12g\tan(\phi_r-\sigma_s)\,t^2\to-\infty,
+\end{equation}
+i.e., the position diverges at constant acceleration.
+\end{enumerate}
+\end{corollary}
+
+\begin{remark}[Idealizations and actual behavior]
+(i) The implemented drift protection is low-pass filtered ($\tau_f=0.3$\,s) and rate-limited in recovery ($\rho=45^\circ$/s), so $h$ is no longer a function of $y$ alone and $\dot{\mathcal W}\le0$ may fail; a limit cycle around $e^\star$ (drift, pull-back, recovery, re-saturation) can occur, which remains bounded but need not converge. (ii) Attitude transients can be handled by the cascade argument of Theorem~\ref{thm:cascade} or by singular perturbation (attitude much faster than translation). (iii) In three dimensions with scalar gains, replacing the integral by $\Phi(\mathbf y)=\int_0^{\|\mathbf y\|}\|h(s\hat{\mathbf y})\|ds$ yields the same conclusion. (iv) A roll-plane simulation (35$^\circ$ roll reference held for 7\,s, 30$^\circ$ servo travel) gives a maximum drift of 1\,cm with both mechanisms, a bounded drift of at most 20\,cm with drift protection only, and a divergent 19\,m drift after 9\,s with neither, consistent with (a)--(c).
+\end{remark}
+
+\paragraph{Summary of results.}
+\begin{center}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{6.6cm}@{}}
+\toprule
+Result & Conditions & Conclusion\\
+\midrule
+Theorem~\ref{thm:local} & initial error in a sublevel set inside $\Omega$ & no saturation; local exponential stability of all errors\\
+Theorem~\ref{thm:cascade} & attitude within Lee's region, torque feasible; translation in the region of attraction after attitude convergence & attitude converges exponentially regardless of saturation, then all errors converge exponentially\\
+Proposition~\ref{prop:satpd} & simplified model (fixed attitude, scalar gains, direction-preserving saturation) & global asymptotic position convergence, eventually exponential\\
+Corollary~\ref{cor:robust} & implemented law without gyroscopic and feedforward terms & local exponential stability or uniform ultimate boundedness\\
+Corollary~\ref{cor:infeasible} & infeasible reference, $\sigma_Y$ within the achievable tilt & convergence to the feasible $R_d$ with residual $\max(\theta_1-\sigma_Y,0)$\\
+Proposition~\ref{prop:bounded} & planar quasi-static model, condition \eqref{eq:S} & bounded position, convergence to equilibria $e^\star=y^\star/k_p$\\
+Corollary~\ref{cor:cases} & as above & (a) yield with $\sigma_Y<\sigma_s$: convergence to zero; (b) drift protection only: bounded with offset $e^\star$; (c) neither, infeasible reference: divergence\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%==========================================================================
+\section{Control allocation}\label{sec:ca}
+Let $\uu_r=[\uu_{f,r};\uu_{\tau,r}]=[\F_B;\tauv_B]$ be the commanded wrench (the thruster model is always the PX4 form \eqref{eq:thruster}), $M=[M_f;M_\tau]$ with $M_f=[R_z(\psi_1)\ \cdots\ R_z(\psi_N)]$ and $M_\tau=[\hatx{\rr_1}R_z(\psi_1)\ \cdots\ \hatx{\rr_N}R_z(\psi_N)]$. The pseudo-inverse and null space of $M$ are given first (Section~\ref{sec:nullspace}); the allocation then consists of five steps: direction-preserving projection, torque-free baseline, truncated wrench allocation (TWA), post torque enhancement (PTE), and null-space inward-tilt optimization.
+
+\subsection{Pseudo-inverse and null space of $M$}\label{sec:nullspace}
+For the present vehicle, $\psi_i=0$, $\rr_i=(\pm l_x,\pm l_y,0)$ and $\sum_i\rr_i=\mathbf 0$, so the force--torque cross terms cancel and $MM^\top$ is diagonal:
+\begin{equation}
+MM^\top=\diag\big(4,\ 4,\ 4,\ 4l_y^2,\ 4l_x^2,\ 4(l_x^2+l_y^2)\big).
+\end{equation}
+Hence the pseudo-inverse and the null-space projector admit closed forms:
+\begin{equation}
+M^\dagger=M^\top(MM^\top)^{-1}=M^\top\diag\Big(\tfrac14,\tfrac14,\tfrac14,\tfrac{1}{4l_y^2},\tfrac{1}{4l_x^2},\tfrac{1}{4(l_x^2+l_y^2)}\Big),\qquad
+P_N=I_{12}-M^\dagger M .
+\end{equation}
+Written out, with rows ordered as $(f_x,f_y,f_z)$ of thrusters 1--4 and columns as $(F_x,F_y,F_z,\tau_x,\tau_y,\tau_z)$,
+\begin{equation}
+M^\dagger=\frac14\left[\begin{array}{cccccc}
+1&0&0&0&0&-\frac{l_y}{\rho}\\
+0&1&0&0&0&\frac{l_x}{\rho}\\
+0&0&1&\frac{1}{l_y}&-\frac{1}{l_x}&0\\\hline
+1&0&0&0&0&\frac{l_y}{\rho}\\
+0&1&0&0&0&\frac{l_x}{\rho}\\
+0&0&1&-\frac{1}{l_y}&-\frac{1}{l_x}&0\\\hline
+1&0&0&0&0&-\frac{l_y}{\rho}\\
+0&1&0&0&0&-\frac{l_x}{\rho}\\
+0&0&1&\frac{1}{l_y}&\frac{1}{l_x}&0\\\hline
+1&0&0&0&0&\frac{l_y}{\rho}\\
+0&1&0&0&0&-\frac{l_x}{\rho}\\
+0&0&1&-\frac{1}{l_y}&\frac{1}{l_x}&0
+\end{array}\right],\qquad \rho\triangleq l_x^2+l_y^2.
+\end{equation}
+Each $3\times6$ block equals $\big[\tfrac14 I_3\ \big|\ -\hatx{\rr_i}D_\tau\big]$: the force is split evenly among the four thrusters, $\tau_x,\tau_y$ are produced only by differential vertical thrust, and $\tau_z$ only by tangential horizontal thrust. The $(i,j)$ $3\times3$ block of $M^\dagger M$ is
+\begin{equation}
+\big[M^\dagger M\big]_{ij}=\tfrac14 I_3-\hatx{\rr_i} D_\tau\hatx{\rr_j},\quad D_\tau=\mathrm{diag}\Big(\tfrac{1}{4l_y^2},\tfrac{1}{4l_x^2},\tfrac{1}{4\rho}\Big).
+\end{equation}
+
+\paragraph{Null space of $M$ (internal-force modes).}
+Since $\rank M=6$, $\mathcal N(M)$ is six-dimensional. Listing the components $(f_x,f_y,f_z)$ of the thrusters in the order 1 front-left, 2 front-right, 3 rear-left, 4 rear-right, a basis is given in Table~\ref{tab:null}, with
+\begin{equation}
+N_M=\big[\mathbf n_1\ \cdots\ \mathbf n_6\big]=\left[\begin{array}{cccccc}
+1&1&0&0&0&l_x\\
+0&0&1&1&0&l_y\\
+0&0&0&0&1&0\\\hline
+1&-1&0&0&0&-l_x\\
+0&0&-1&-1&0&l_y\\
+0&0&0&0&-1&0\\\hline
+-1&-1&0&0&0&l_x\\
+0&0&1&-1&0&-l_y\\
+0&0&0&0&-1&0\\\hline
+-1&1&0&0&0&-l_x\\
+0&0&-1&1&0&-l_y\\
+0&0&0&0&1&0
+\end{array}\right]\in\mathbb R^{12\times6},\qquad MN_M=\mathbf 0 .
+\end{equation}
+The six basis vectors are mutually orthogonal with $\|\mathbf n_k\|^2=4$ ($k=1,\dots,5$) and $\|\mathbf n_6\|^2=4\rho$, so the null-space projector also has a closed form:
+\begin{equation}
+P_N=I_{12}-M^\dagger M=N_M(N_M^\top N_M)^{-1}N_M^\top=\frac14\sum_{k=1}^{5}\mathbf n_k\mathbf n_k^\top+\frac{1}{4\rho}\,\mathbf n_6\mathbf n_6^\top.
+\end{equation}
+Figure~\ref{fig:null} illustrates the six modes on the airframe.
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{nullspace_modes.pdf}
+\caption{Top view (FLU) of the null-space basis $\mathbf n_1$--$\mathbf n_6$ of $M$ together with the inward-tilt direction $-(l_x\mathbf n_1+l_y\mathbf n_3)$ and the outward-tilt direction $l_x\mathbf n_1+l_y\mathbf n_3$. Labels give $[f_x\ f_y\ f_z]$ of each thruster. Arrows are in-plane thrust components; $\odot$/$\otimes$ denote $\pm f_z$. Every mode yields zero net force and torque.}\label{fig:null}
+\end{figure}
+\begin{table}[ht]
+\centering
+\caption{Basis of $\mathcal N(M)$; each entry lists thrusters 1--4.}\label{tab:null}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Basis & $f_x$ & $f_y$ & $f_z$ & Physical meaning\\
+\midrule
+$\mathbf n_1$ & $(1,1,-1,-1)$ & $\mathbf 0$ & $\mathbf 0$ & front pair forward, rear pair backward: fore--aft stretch\\
+$\mathbf n_2$ & $(1,-1,-1,1)$ & $\mathbf 0$ & $\mathbf 0$ & left side stretched, right side squeezed fore--aft ($x$ shear)\\
+$\mathbf n_3$ & $\mathbf 0$ & $(1,-1,1,-1)$ & $\mathbf 0$ & left pair leftward, right pair rightward: lateral stretch\\
+$\mathbf n_4$ & $\mathbf 0$ & $(1,-1,-1,1)$ & $\mathbf 0$ & front row stretched, rear row squeezed laterally ($y$ shear)\\
+$\mathbf n_5$ & $\mathbf 0$ & $\mathbf 0$ & $(1,-1,-1,1)$ & FL, RR up; FR, RL down: twist (saddle)\\
+$\mathbf n_6$ & $l_x(1,-1,1,-1)$ & $l_y(1,1,-1,-1)$ & $\mathbf 0$ & diagonal radial: FL, RR outward; FR, RL inward\\
+\bottomrule
+\end{tabular}
+\end{table}
+These modes produce zero net force and zero net torque. An inward tilt $\f_i\propto-(x_i,y_i,0)$ equals $-(l_x\mathbf n_1+l_y\mathbf n_3)$ and therefore lies entirely in $\mathcal N(M)$, as does the opposite outward tilt $l_x\mathbf n_1+l_y\mathbf n_3$; which is why the inward-tilt optimization of Section~\ref{sec:nito} leaves the wrench unchanged. Here $l_x,l_y$ act as direction weights rather than lengths: $l_x\mathbf n_1+l_y\mathbf n_3$ gives each thruster the horizontal component $(\pm l_x,\pm l_y)\parallel\rr_{i,xy}$, i.e.\ exactly radial with magnitude $r=\sqrt{l_x^2+l_y^2}$, and $(l_x\mathbf n_1+l_y\mathbf n_3)/r$ is the unit radial mode. The combination $\mathbf n_1+\mathbf n_3$ instead gives $(\pm1,\pm1)$, a fixed $45^\circ$ diagonal that is radial only if $l_x=l_y$; here $\atantwo(l_y,l_x)=52.6^\circ$, a $7.6^\circ$ difference. Both lie in $\mathcal N(M)$. The tilt \emph{magnitude} is not set by the basis but by the coefficient relative to the vertical thrust (Section~\ref{sec:nito}).
+
+\paragraph{Force null space (used by PTE).}
+When only the net force must be preserved, the relevant subspace is $\mathcal N(M_f)$ with $M_f\in\mathbb R^{3\times12}$, which is nine-dimensional: $N_M$ together with three torque-producing modes,
+\begin{align}
+\mathbf m_x&:\ f_z=(1,-1,1,-1)\ \Rightarrow\ \tauv=(4l_y,0,0),\\
+\mathbf m_y&:\ f_z=(1,1,-1,-1)\ \Rightarrow\ \tauv=(0,-4l_x,0),\\
+\mathbf m_z&:\ f_x=l_y(-1,1,-1,1),\ f_y=l_x(1,1,-1,-1)\ \Rightarrow\ \tauv=\big(0,0,4(l_x^2+l_y^2)\big),
+\end{align}
+i.e.\ $\mathcal N(M_f)=\operatorname{span}\{N_M,\mathbf m_x,\mathbf m_y,\mathbf m_z\}$. The three torque-producing modes are shown in Fig.~\ref{fig:pte}.
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.75\linewidth]{pte_modes.pdf}
+\caption{Top view (FLU) of the torque-producing modes $\mathbf m_x,\mathbf m_y,\mathbf m_z$ that, together with $\mathbf n_1$--$\mathbf n_6$ (Fig.~\ref{fig:null}), span the nine-dimensional force null space $\mathcal N(M_f)$ used by PTE. Each yields zero net force and a pure roll, pitch or yaw torque.}\label{fig:pte}
+\end{figure} PTE (Section~\ref{sec:pte}) selects, within this nine-dimensional space, the directions that generate the remaining torque.
+
+\subsection{Direction-preserving projection}
+\paragraph{Force} (onto $\tilde{\mathcal U}_f$, vertical first):
+\begin{equation}
+u_{f,z}\leftarrow\sat_{[NT_{\min},NT_{\max}]}(u_{f,z}),\qquad
+e=\Big(\frac{u_{f,x}}{u_{f,z}\tan\sigma_y}\Big)^2+\Big(\frac{u_{f,y}}{u_{f,z}\tan\sigma_x}\Big)^2,\qquad
+\uu_{f,xy}\leftarrow\uu_{f,xy}/\sqrt e\ \ (e>1),
+\end{equation}
+\begin{equation}
+\uu_{f,d}=\uu_f\min\Big(1,\frac{NT_{\max}}{\|\uu_f\|}\Big).
+\end{equation}
+\paragraph{Torque} (radial scaling onto the conditional AMS, direction kept):
+\begin{equation}
+r=\big\|\diag(a_x,a_y,a_z)^{-1}\uu_{\tau,r}\big\|,\qquad
+\uu_{\tau,d}=\uu_{\tau,r}\min\Big(1,\frac{s_\tau}{r}\Big),
+\end{equation}
+with $a_k=a_k(u_{f,d,z})$ from \eqref{eq:cams}. The allocation target is $\uu_d=[\uu_{f,d};\uu_{\tau,d}]$.
+
+\subsection{Torque-free baseline}
+\begin{equation}
+\f_i^{(0)}=\frac{\uu_{f,d}}{N},\qquad
+M_f\f^{(0)}=\uu_{f,d},\qquad
+M_\tau\f^{(0)}=\Big(\frac1N\sum_i\hatx{\rr_i}\Big)\uu_{f,d}=\mathbf 0\quad\Big(\textstyle\sum_i\rr_i=\mathbf 0,\ \psi_i=0\Big).
+\end{equation}
+Since $\uu_{f,d}\in\tilde{\mathcal U}_f$, the equal split lies in $\mathcal U_{f,i}$. For asymmetric frames, $\f^{(0)}=M^\dagger[\uu_{f,d};\mathbf 0]$ is used instead. The force is thus exact and only the torque remains:
+\begin{equation}
+\uu_\Delta=\uu_d-M\f^{(0)}=\begin{bmatrix}\mathbf 0\\ \uu_{\tau,d}\end{bmatrix}.
+\end{equation}
+
+\subsection{Truncated wrench allocation (TWA)}
+Let $\mathcal N_\varepsilon$ be the set of unsaturated thrusters (initially all) and $c=0$. Repeat
+\begin{equation}
+\f_c=M_\varepsilon^\dagger\uu_\Delta,\qquad
+d=\max\big\{d\in[0,1-c]:\ \f_i+d\f_{c,i}\in\mathcal U_{f,i},\ \forall i\in\mathcal N_\varepsilon\big\},
+\end{equation}
+\begin{equation}
+\f\leftarrow\f+d\f_c,\qquad c\leftarrow c+d,\qquad \mathcal N_\varepsilon\leftarrow\mathcal N_\varepsilon\setminus\{i^\star\},
+\end{equation}
+where $M_\varepsilon$ keeps the columns of $\mathcal N_\varepsilon$ and $i^\star$ is the first thruster to reach its boundary; stop when $c=1$, $\rank(M_\varepsilon)<6$, or no thruster saturates. The admissible set uses the global limits \eqref{eq:Ufi}; a local admissible set based on servo rate, $|\eta_{j,i}-\eta_{j,i}^-|\le\Delta\sigma_j$, could be used instead but is not enabled. Each step realizes $d\,\uu_\Delta$ exactly, hence
+\begin{equation}
+M\f=M\f^{(0)}+c\,\uu_\Delta=\begin{bmatrix}\uu_{f,d}\\ c\,\uu_{\tau,d}\end{bmatrix},\qquad c\in[0,1].
+\end{equation}
+
+\subsection{Post torque enhancement (PTE)}\label{sec:pte}
+If TWA stops with $c<1$, the remaining torque is allocated in the null space of the force map. With $c_\tau=0$ and $\mathcal N_\varepsilon$ reset to all thrusters, repeat
+\begin{equation}
+N_{f,\varepsilon}=\mathcal N(M_{f,\varepsilon}),\qquad
+\f_\Delta=N_{f,\varepsilon}\big(M_{\tau,\varepsilon}N_{f,\varepsilon}\big)^\dagger\big(\uu_{\tau,d}-M_\tau\f^{(0)}\big),
+\end{equation}
+\begin{equation}
+d=\max\big\{d\in[0,1-c-c_\tau]:\ \f_i+d\f_{\Delta,i}\in\mathcal U_{f,i}\big\},\qquad
+\f\leftarrow\f+d\f_\Delta,\qquad c_\tau\leftarrow c_\tau+d,
+\end{equation}
+removing saturated thrusters, until $c+c_\tau=1$ or $\rank(M_{\tau,\varepsilon}N_{f,\varepsilon})<3$. Since $M_f\f_\Delta=\mathbf 0$, the force is unaffected:
+\begin{equation}
+M\f=\begin{bmatrix}\uu_{f,d}\\ (c+c_\tau)\,\uu_{\tau,d}\end{bmatrix},\qquad c+c_\tau\in[0,1].
+\end{equation}
+Thus the force equals the projected $\uu_{f,d}$ exactly, and the torque keeps the direction of $\uu_{\tau,d}$, only its magnitude being scaled.
+
+\subsection{Null-space inward-tilt optimization}\label{sec:nito}
+The thrusters are tilted toward the vehicle center along the radial null-space mode of Section~\ref{sec:nullspace}, without changing the wrench.
+
+\paragraph{Unit inward mode.} Define
+\begin{equation}
+\hat{\mathbf n}_{\mathrm{in}}=-\frac{1}{r}\big(l_x\mathbf n_1+l_y\mathbf n_3\big)\in\mathcal N(M),\qquad r=\sqrt{l_x^2+l_y^2},
+\end{equation}
+whose $i$th block is $\hat{\mathbf n}_{\mathrm{in},i}=[\bm\iota_i;\,0]$, where $\bm\iota_i=-\rr_{i,xy}/\|\rr_{i,xy}\|$ is the horizontal unit vector from thruster $i$ toward the center; $\|\hat{\mathbf n}_{\mathrm{in}}\|^2=4$.
+
+\paragraph{Tilt angle.} The tilt $\gamma$ is the angle between a thrust vector and the body $z$ axis, measured in the vertical plane that contains the $z$ axis and the arm of that thruster:
+\begin{equation}
+\tan\gamma_i=\frac{\langle\f_{i,xy},\bm\iota_i\rangle}{f_{z,i}},
+\end{equation}
+with $\gamma>0$ for inward and $\gamma<0$ for outward tilt.
+
+\paragraph{Coefficient.} Each thruster should carry the radial horizontal component $f_{z,i}\tan\gamma$. Projecting the target $\mathbf d$ (with $i$th block $[f_{z,i}\tan\gamma\,\bm\iota_i;\,0]$) onto $\hat{\mathbf n}_{\mathrm{in}}$ and removing the component that $\f$ already has along it gives
+\begin{equation}
+\beta=\frac{\langle\hat{\mathbf n}_{\mathrm{in}},\mathbf d-\f\rangle}{\|\hat{\mathbf n}_{\mathrm{in}}\|^2}
+=\frac{F_z}{4}\tan\gamma-\frac14\langle\hat{\mathbf n}_{\mathrm{in}},\f\rangle,\qquad F_z=\sum_i f_{z,i}.
+\end{equation}
+The second term vanishes when $\f$ lies in the row space of $M$, as the minimum-norm solution $M^\dagger\uu$ does.
+
+\paragraph{Update.}
+\begin{equation}
+k=\min\Big(\max\big\{d\ge0:\ \f_i+d\,\beta\,\hat{\mathbf n}_{\mathrm{in},i}\in\mathcal U_{f,i},\ \forall i\big\},\ 1\Big),\qquad
+\f\leftarrow\f+k\,\beta\,\hat{\mathbf n}_{\mathrm{in}}.
+\end{equation}
+Since $M\hat{\mathbf n}_{\mathrm{in}}=\mathbf 0$ holds exactly, $M(k\beta\hat{\mathbf n}_{\mathrm{in}})=\mathbf 0$: the step leaves the wrench obtained by PTE unchanged and needs neither regularization nor a tolerance check.
+
+\paragraph{Properties.}
+\begin{itemize}
+\item At hover ($f_{z,i}=T=mg/4$), $\beta=T\tan\gamma$: every thruster tilts by exactly $\gamma$, $f_{z,i}$ is unchanged and $\|\f_i\|=T/\cos\gamma$ (3.5\% more thrust at $\gamma=15^\circ$, 6.4\% at $20^\circ$).
+\item In general flight, $\gamma$ is the radial tilt referred to the mean vertical thrust; thruster $i$ tilts by $\arctan\big(\langle\f_{i,xy},\bm\iota_i\rangle/f_{z,i}\big)$, so thrusters with less vertical thrust tilt more.
+\item The radial direction makes an angle $\arctan(l_y/l_x)=52.6^\circ$ with the $x$ axis, hence $|\eta_x|>|\eta_y|$; at hover with $\gamma=15^\circ$ they are $11.9^\circ$ and $9.2^\circ$.
+\item Outward tilt is obtained with $\gamma<0$; all results are symmetric.
+\end{itemize}
+
+\subsection{Inverse thrust-vector kinematics}
+\begin{equation}
+T_i=\|\f_i\|,\qquad \eta_{x,i}=\arcsin\Big(-\frac{f_{y,i}}{T_i}\Big),\qquad \eta_{y,i}=\atantwo(f_{x,i},f_{z,i}),
+\end{equation}
+followed by the actuator mapping
+\begin{equation}
+u_{m,i}=\frac{T_i-T_0}{c_l},\qquad
+u_{s,ij}=\frac{2g_{ij}\eta_{j,i}}{\eta_{ij}^{\max}-\eta_{ij}^{\min}},\quad j\in\{x,y\},
+\end{equation}
+where $c_l,T_0$ are the thrust--throttle coefficients, $g_{ij}$ the gear ratio, and $\eta_{ij}^{\max/\min}$ the servo angle limits.
+
+\end{document}
