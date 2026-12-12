@@ -571,17 +571,68 @@ P_N=I_{12}-M^\dagger M=N_M(N_M^\top N_M)^{-1}N_M^\top=\frac14\sum_{k=1}^{5}\math
 $$
 這些模態的總力與總力矩皆為零。往內傾的推力 $\mathbf f_i\propto-(x_i,y_i,0)$ 等於 $-(l_x\mathbf n_1+l_y\mathbf n_3)$，完全落在零空間內；反向的外傾 $l_x\mathbf n_1+l_y\mathbf n_3$ 亦同。所以 3.6 的內傾最佳化不改變力旋量。
 
-此處 $l_x,l_y$ 是**方向權重**而非長度：$l_x\mathbf n_1+l_y\mathbf n_3$ 讓每顆推力器的水平分量為 $(\pm l_x,\pm l_y)\parallel\mathbf r_{i,xy}$，正好沿力臂徑向，大小為 $r=\sqrt{l_x^2+l_y^2}$；單位徑向模態為 $(l_x\mathbf n_1+l_y\mathbf n_3)/r$。若取 $\mathbf n_1+\mathbf n_3$，每顆的水平分量為 $(\pm1,\pm1)$，方向固定在 $45^\circ$ 對角線，只有在 $l_x=l_y$ 時才是徑向；本機 $\arctan(l_y/l_x)=52.6^\circ$，兩者相差 $7.6^\circ$。兩者都在零空間內，都不改變力旋量。傾斜**多少度**不由基底決定，而由係數大小相對於垂直推力決定（見 3.6）。
+此處 $l_x,l_y$ 是**方向權重**而非長度：$l_x\mathbf n_1+l_y\mathbf n_3$ 讓每顆推力器的水平分量為 $(\pm l_x,\pm l_y)\parallel\mathbf r_{i,xy}$，正好沿力臂徑向，大小為 $r=\sqrt{l_x^2+l_y^2}$；單位徑向模態為 $(l_x\mathbf n_1+l_y\mathbf n_3)/r$。若取 $\mathbf n_1+\mathbf n_3$，每顆的水平分量為 $(\pm1,\pm1)$，方向固定在 $45^\circ$ 對角線，只有在 $l_x=l_y$ 時才是徑向。本機為 450 mm 軸距的正方形機架（$l_x=l_y=0.16$ m），兩者恰好重合，內傾方向即 $-(\mathbf n_1+\mathbf n_3)$；長方形機架則須用 $l_x,l_y$ 加權。兩者都在零空間內，都不改變力旋量。傾斜**多少度**不由基底決定，而由係數大小相對於垂直推力決定（見 3.6）。
 
-**力的零空間（PTE 使用）。** 只要求總力不變時，使用 $M_f\in\mathbb R^{3\times12}$ 的零空間，為 9 維：$N_M$ 再加上三個會產生力矩的模態
+**力零空間與力矩零空間。** 只要求總力不變時，使用 $M_f\in\mathbb R^{3\times12}$ 的零空間；只要求總力矩不變時，使用 $M_\tau\in\mathbb R^{3\times12}$ 的零空間。兩者都是 9 維，共用 $N_M$，各自再多三個模態：
+- 力矩模態（總力為零）：$\mathbf m_x$ 為 $f_z=(1,-1,1,-1)$（左側上、右側下，roll）；$\mathbf m_y$ 為 $f_z=(1,1,-1,-1)$（前排上、後排下，pitch）；$\mathbf m_z$ 為 $f_x=l_y(-1,1,-1,1)$、$f_y=l_x(1,1,-1,-1)$（切向逆時針，yaw）。
+- 平移模態（總力矩為零，因 $\sum_i\mathbf r_i=\mathbf 0$）：$\mathbf t_x,\mathbf t_y,\mathbf t_z$ 為四顆推力器朝同一軸向各出 1。
+
 $$
-\mathbf m_x:\ f_z=(1,-1,1,-1)\ \Rightarrow\ \boldsymbol\tau=(4l_y,0,0),\qquad
-\mathbf m_y:\ f_z=(1,1,-1,-1)\ \Rightarrow\ \boldsymbol\tau=(0,-4l_x,0),
+N_f=\big[\,N_M\ \big|\ \mathbf m_x\ \mathbf m_y\ \mathbf m_z\,\big]=\left[\begin{array}{cccccc|ccc}
+1&1&0&0&0&l_x&0&0&-l_y\\
+0&0&1&1&0&l_y&0&0&l_x\\
+0&0&0&0&1&0&1&1&0\\\hline
+1&-1&0&0&0&-l_x&0&0&l_y\\
+0&0&-1&-1&0&l_y&0&0&l_x\\
+0&0&0&0&-1&0&-1&1&0\\\hline
+-1&-1&0&0&0&l_x&0&0&-l_y\\
+0&0&1&-1&0&-l_y&0&0&-l_x\\
+0&0&0&0&-1&0&1&-1&0\\\hline
+-1&1&0&0&0&-l_x&0&0&l_y\\
+0&0&-1&1&0&-l_y&0&0&-l_x\\
+0&0&0&0&1&0&-1&-1&0
+\end{array}\right]\in\mathbb R^{12\times9},\qquad M_fN_f=\mathbf 0
 $$
 $$
-\mathbf m_z:\ f_x=l_y(-1,1,-1,1),\ f_y=l_x(1,1,-1,-1)\ \Rightarrow\ \boldsymbol\tau=\big(0,0,4(l_x^2+l_y^2)\big),
+N_\tau=\big[\,N_M\ \big|\ \mathbf t_x\ \mathbf t_y\ \mathbf t_z\,\big]=\left[\begin{array}{cccccc|ccc}
+1&1&0&0&0&l_x&1&0&0\\
+0&0&1&1&0&l_y&0&1&0\\
+0&0&0&0&1&0&0&0&1\\\hline
+1&-1&0&0&0&-l_x&1&0&0\\
+0&0&-1&-1&0&l_y&0&1&0\\
+0&0&0&0&-1&0&0&0&1\\\hline
+-1&-1&0&0&0&l_x&1&0&0\\
+0&0&1&-1&0&-l_y&0&1&0\\
+0&0&0&0&-1&0&0&0&1\\\hline
+-1&1&0&0&0&-l_x&1&0&0\\
+0&0&-1&1&0&-l_y&0&1&0\\
+0&0&0&0&1&0&0&0&1
+\end{array}\right]\in\mathbb R^{12\times9},\qquad M_\tau N_\tau=\mathbf 0
 $$
-即 $\mathcal N(M_f)=\operatorname{span}\{N_M,\mathbf m_x,\mathbf m_y,\mathbf m_z\}$。三個力矩模態的示意見 `pte_modes.pdf`；它們總力為零、總力矩不為零。PTE（3.5）就是在這個 9 維空間中，選擇能產生剩餘力矩的方向。
+$$
+M_\tau\big[\mathbf m_x\ \mathbf m_y\ \mathbf m_z\big]=\mathrm{diag}\big(4l_y,\ -4l_x,\ 4\rho\big),\qquad
+M_f\big[\mathbf t_x\ \mathbf t_y\ \mathbf t_z\big]=4I_3,\qquad \rho=l_x^2+l_y^2 .
+$$
+三個力矩模態的示意見 `pte_modes.pdf`。
+
+**正交分解。** $\{\mathbf t_x,\mathbf t_y,\mathbf t_z,\mathbf m_x,\mathbf m_y,\mathbf m_z,\mathbf n_1,\dots,\mathbf n_6\}$ 兩兩正交，將 $\mathbb R^{12}$ 分成三塊：
+
+| 子空間 | 維度 | 產生力 | 產生力矩 | 屬於 |
+|---|---|---|---|---|
+| $\operatorname{span}\{\mathbf t_x,\mathbf t_y,\mathbf t_z\}$ | 3 | ✓ | ✗ | $\mathcal N(M_\tau)$ |
+| $\operatorname{span}\{\mathbf m_x,\mathbf m_y,\mathbf m_z\}$ | 3 | ✗ | ✓ | $\mathcal N(M_f)$ |
+| $\mathcal N(M)=\operatorname{span}\{\mathbf n_1,\dots,\mathbf n_6\}$ | 6 | ✗ | ✗ | 兩者共有 |
+
+$$
+\mathcal N(M_f)=\mathcal N(M)\oplus\operatorname{span}\{\mathbf m_x,\mathbf m_y,\mathbf m_z\},\qquad
+\mathcal N(M_\tau)=\mathcal N(M)\oplus\operatorname{span}\{\mathbf t_x,\mathbf t_y,\mathbf t_z\},
+$$
+且 $M^\dagger$ 的六欄恰為 $\mathbf t$ 與 $\mathbf m$ 模態：
+$$
+M^\dagger=\big[\mathbf t_x\ \mathbf t_y\ \mathbf t_z\ \mathbf m_x\ \mathbf m_y\ \mathbf m_z\big]\,
+\mathrm{diag}\Big(\tfrac14,\tfrac14,\tfrac14,\tfrac{1}{4l_y},-\tfrac{1}{4l_x},\tfrac{1}{4\rho}\Big).
+$$
+因此無力矩基準（3.3）只用 $\mathbf t$ 模態；PTE（3.5）在四顆推力器皆可用時只用 $\mathbf m$ 模態（最小範數解自動排除 $N_M$ 成分，$\mathbf f_\Delta=M^\dagger[\mathbf 0;\Delta\boldsymbol\tau]$），有推力器飽和被移除時則改用剩餘推力器的力零空間；NITO（3.6）只用 $\mathcal N(M)$ 中的 $\hat{\mathbf n}_{\mathrm{in}}$。三步使用互相正交的子空間，彼此不干擾。
 
 ### 3.2 方向保持投影
 **力（投影到 $\tilde{\mathcal U}_f$，垂直優先）：**
@@ -683,7 +734,7 @@ $$
 **性質。**
 - 懸停（$f_{z,i}=T=mg/4$）：$\beta=T\tan\gamma$，四顆的傾角都恰為 $\gamma$，$f_{z,i}$ 不變，$\|\mathbf f_i\|=T/\cos\gamma$（$\gamma=15^\circ$ 時多 3.5%，$20^\circ$ 時多 6.4%）。
 - 一般飛行：$\gamma$ 為「以平均垂直推力計」的徑向傾角，第 $i$ 顆的實際傾角為 $\arctan\big(\langle\mathbf f_{i,xy},\boldsymbol\iota_i\rangle/f_{z,i}\big)$；垂直推力較小的推力器傾得較多。
-- 萬向架角度：徑向方向與 $x$ 軸夾 $\arctan(l_y/l_x)=52.6^\circ$，故 $|\eta_x|>|\eta_y|$；懸停 $\gamma=15^\circ$ 時為 $11.9^\circ/9.2^\circ$。
+- 萬向架角度：徑向方向與 $x$ 軸夾 $\arctan(l_y/l_x)$；本機 $l_x=l_y=0.16$ m 為 $45^\circ$，兩軸角度接近，懸停 $\gamma=15^\circ$ 時 $|\eta_x|\approx10.5^\circ$、$|\eta_y|\approx10.7^\circ$。
 - 外傾取 $\gamma<0$，所有結果對稱。
 
 ### 3.7 推力向量轉成推力與萬向架角度
@@ -697,3 +748,40 @@ $$
 u_{m,i}=\frac{T_i-T_0}{c_l},\qquad
 u_{s,ij}=\frac{2\,g_{ij}\,\eta_{j,i}}{\eta^{\max}_{ij}-\eta^{\min}_{ij}},\quad j\in\{x,y\}.
 $$
+
+### 3.8 分配結果的整合
+**一般形式。** 3.2–3.6 依序產生的各項直接相加：
+$$
+\boxed{\ \mathbf f=\underbrace{\mathbf f^{(0)}}_{\text{3.3 力的基準}}
++\underbrace{\sum_{k}d_k\,\mathbf f_c^{(k)}}_{\text{3.4 TWA}}
++\underbrace{\sum_{l}d'_l\,\mathbf f_\Delta^{(l)}}_{\text{3.5 PTE}}
++\underbrace{k\,\beta\,\hat{\mathbf n}_{\mathrm{in}}}_{\text{3.6 NITO}}\ }
+$$
+其中：
+- $\mathbf u_d=[\mathbf u_{f,d};\mathbf u_{\tau,d}]$ 為 3.2 投影後的目標力旋量；
+- $\mathbf f_i^{(0)}=\mathbf u_{f,d}/N$，力已精確達成且不產生力矩；
+- $\mathbf f_c^{(k)}=M_\varepsilon^\dagger[\mathbf 0;\mathbf u_{\tau,d}]$ 為 TWA 第 $k$ 步的方向（$\mathcal N_\varepsilon$ 為當時未飽和的推力器），$d_k$ 取到某顆推力器碰到 $\mathcal U_{f,i}$ 邊界為止；
+- $\mathbf f_\Delta^{(l)}=N_{f,\varepsilon}(M_\tau N_{f,\varepsilon})^\dagger(\mathbf u_{\tau,d}-M_\tau\mathbf f)$ 為 PTE 第 $l$ 步的方向，只在剩餘推力器的力零空間中補力矩；
+- $\beta=\tfrac{F_z}{4}\tan\gamma-\tfrac14\langle\hat{\mathbf n}_{\mathrm{in}},\mathbf f\rangle$，$k\in[0,1]$ 由推力與萬向架上限決定。
+
+整體滿足
+$$
+M\mathbf f=\begin{bmatrix}\mathbf u_{f,d}\\ s\,\mathbf u_{\tau,d}\end{bmatrix},\qquad
+s=c+c_\tau=\sum_k d_k+\sum_l d'_l\in[0,1],\qquad
+\mathbf f_i\in\mathcal U_{f,i}\ \ \forall i,
+$$
+即力精確達成、力矩方向不變只縮放；NITO 項屬於 $\mathcal N(M)$，不影響上式；每一步皆取最大可行步長，故推力器始終在可達集合內。
+
+**無飽和時的閉式解。** 若 $\mathbf u_d$ 可達且四顆推力器皆未飽和，TWA 一步即達 $c=1$，PTE 不執行，$\mathbf f_c=M^\dagger[\mathbf 0;\mathbf u_{\tau,d}]$，故
+$$
+\mathbf f=M^\dagger\mathbf u_d+k\beta\,\hat{\mathbf n}_{\mathrm{in}} .
+$$
+以 3.1 的正交模態展開（$(\tau_x,\tau_y,\tau_z)=\mathbf u_{\tau,d}$，$\rho=l_x^2+l_y^2$）：
+$$
+\mathbf f=\underbrace{\tfrac14\big(u_{f,x}\mathbf t_x+u_{f,y}\mathbf t_y+u_{f,z}\mathbf t_z\big)}_{\text{力：}\mathbf t\text{ 模態}}
++\underbrace{\tfrac{\tau_x}{4l_y}\mathbf m_x-\tfrac{\tau_y}{4l_x}\mathbf m_y+\tfrac{\tau_z}{4\rho}\mathbf m_z}_{\text{力矩：}\mathbf m\text{ 模態}}
++\underbrace{k\beta\,\hat{\mathbf n}_{\mathrm{in}}}_{\text{內傾：}\mathcal N(M)},
+$$
+三部分互相正交，分別只影響力、只影響力矩、兩者皆不影響。
+
+**有飽和時。** 一旦有推力器被移出 $\mathcal N_\varepsilon$，$M_\varepsilon^\dagger$ 與 $N_{f,\varepsilon}$ 只以剩餘推力器計算，力矩增量不再是 $\mathbf m$ 模態的組合，須使用一般形式；但 $M\mathbf f=[\mathbf u_{f,d};\,s\,\mathbf u_{\tau,d}]$ 仍成立，這正是 Proposition 1 與 Lemma 1 所用的性質。最後由 3.7 將每個 $\mathbf f_i$ 轉為推力 $T_i$ 與萬向架角度 $\eta_{x,i},\eta_{y,i}$。

@@ -627,21 +627,82 @@ $\mathbf n_6$ & $l_x(1,-1,1,-1)$ & $l_y(1,1,-1,-1)$ & $\mathbf 0$ & diagonal rad
 \bottomrule
 \end{tabular}
 \end{table}
-These modes produce zero net force and zero net torque. An inward tilt $\f_i\propto-(x_i,y_i,0)$ equals $-(l_x\mathbf n_1+l_y\mathbf n_3)$ and therefore lies entirely in $\mathcal N(M)$, as does the opposite outward tilt $l_x\mathbf n_1+l_y\mathbf n_3$; which is why the inward-tilt optimization of Section~\ref{sec:nito} leaves the wrench unchanged. Here $l_x,l_y$ act as direction weights rather than lengths: $l_x\mathbf n_1+l_y\mathbf n_3$ gives each thruster the horizontal component $(\pm l_x,\pm l_y)\parallel\rr_{i,xy}$, i.e.\ exactly radial with magnitude $r=\sqrt{l_x^2+l_y^2}$, and $(l_x\mathbf n_1+l_y\mathbf n_3)/r$ is the unit radial mode. The combination $\mathbf n_1+\mathbf n_3$ instead gives $(\pm1,\pm1)$, a fixed $45^\circ$ diagonal that is radial only if $l_x=l_y$; here $\atantwo(l_y,l_x)=52.6^\circ$, a $7.6^\circ$ difference. Both lie in $\mathcal N(M)$. The tilt \emph{magnitude} is not set by the basis but by the coefficient relative to the vertical thrust (Section~\ref{sec:nito}).
+These modes produce zero net force and zero net torque. An inward tilt $\f_i\propto-(x_i,y_i,0)$ equals $-(l_x\mathbf n_1+l_y\mathbf n_3)$ and therefore lies entirely in $\mathcal N(M)$, as does the opposite outward tilt $l_x\mathbf n_1+l_y\mathbf n_3$; which is why the inward-tilt optimization of Section~\ref{sec:nito} leaves the wrench unchanged. Here $l_x,l_y$ act as direction weights rather than lengths: $l_x\mathbf n_1+l_y\mathbf n_3$ gives each thruster the horizontal component $(\pm l_x,\pm l_y)\parallel\rr_{i,xy}$, i.e.\ exactly radial with magnitude $r=\sqrt{l_x^2+l_y^2}$, and $(l_x\mathbf n_1+l_y\mathbf n_3)/r$ is the unit radial mode. The combination $\mathbf n_1+\mathbf n_3$ instead gives $(\pm1,\pm1)$, a fixed $45^\circ$ diagonal that is radial only if $l_x=l_y$. The present vehicle has a square frame with a 450~mm wheelbase ($l_x=l_y=0.16$~m), so the two coincide and the inward direction is simply $-(\mathbf n_1+\mathbf n_3)$; a rectangular frame requires the $l_x,l_y$ weighting. Both lie in $\mathcal N(M)$. The tilt \emph{magnitude} is not set by the basis but by the coefficient relative to the vertical thrust (Section~\ref{sec:nito}).
 
-\paragraph{Force null space (used by PTE).}
-When only the net force must be preserved, the relevant subspace is $\mathcal N(M_f)$ with $M_f\in\mathbb R^{3\times12}$, which is nine-dimensional: $N_M$ together with three torque-producing modes,
-\begin{align}
-\mathbf m_x&:\ f_z=(1,-1,1,-1)\ \Rightarrow\ \tauv=(4l_y,0,0),\\
-\mathbf m_y&:\ f_z=(1,1,-1,-1)\ \Rightarrow\ \tauv=(0,-4l_x,0),\\
-\mathbf m_z&:\ f_x=l_y(-1,1,-1,1),\ f_y=l_x(1,1,-1,-1)\ \Rightarrow\ \tauv=\big(0,0,4(l_x^2+l_y^2)\big),
-\end{align}
-i.e.\ $\mathcal N(M_f)=\operatorname{span}\{N_M,\mathbf m_x,\mathbf m_y,\mathbf m_z\}$. The three torque-producing modes are shown in Fig.~\ref{fig:pte}.
+\paragraph{Force and torque null spaces.}
+When only the net force must be preserved, the relevant subspace is $\mathcal N(M_f)$ with $M_f\in\mathbb R^{3\times12}$; when only the net torque must be preserved, it is $\mathcal N(M_\tau)$ with $M_\tau\in\mathbb R^{3\times12}$. Both are nine-dimensional and share $N_M$, each adding three modes:
+\begin{itemize}
+\item torque modes (zero net force): $\mathbf m_x$ with $f_z=(1,-1,1,-1)$ (left pair up, right pair down; roll), $\mathbf m_y$ with $f_z=(1,1,-1,-1)$ (front pair up, rear pair down; pitch), and $\mathbf m_z$ with $f_x=l_y(-1,1,-1,1)$, $f_y=l_x(1,1,-1,-1)$ (tangential, counter-clockwise; yaw);
+\item translation modes (zero net torque, since $\sum_i\rr_i=\mathbf 0$): $\mathbf t_x,\mathbf t_y,\mathbf t_z$, in which all four thrusters push with unit force along the same axis.
+\end{itemize}
+\begin{equation}
+N_f=\big[\,N_M\ \big|\ \mathbf m_x\ \mathbf m_y\ \mathbf m_z\,\big]=\left[\begin{array}{cccccc|ccc}
+1&1&0&0&0&l_x&0&0&-l_y\\
+0&0&1&1&0&l_y&0&0&l_x\\
+0&0&0&0&1&0&1&1&0\\\hline
+1&-1&0&0&0&-l_x&0&0&l_y\\
+0&0&-1&-1&0&l_y&0&0&l_x\\
+0&0&0&0&-1&0&-1&1&0\\\hline
+-1&-1&0&0&0&l_x&0&0&-l_y\\
+0&0&1&-1&0&-l_y&0&0&-l_x\\
+0&0&0&0&-1&0&1&-1&0\\\hline
+-1&1&0&0&0&-l_x&0&0&l_y\\
+0&0&-1&1&0&-l_y&0&0&-l_x\\
+0&0&0&0&1&0&-1&-1&0
+\end{array}\right]\in\mathbb R^{12\times9},\qquad M_fN_f=\mathbf 0,
+\end{equation}
+\begin{equation}
+N_\tau=\big[\,N_M\ \big|\ \mathbf t_x\ \mathbf t_y\ \mathbf t_z\,\big]=\left[\begin{array}{cccccc|ccc}
+1&1&0&0&0&l_x&1&0&0\\
+0&0&1&1&0&l_y&0&1&0\\
+0&0&0&0&1&0&0&0&1\\\hline
+1&-1&0&0&0&-l_x&1&0&0\\
+0&0&-1&-1&0&l_y&0&1&0\\
+0&0&0&0&-1&0&0&0&1\\\hline
+-1&-1&0&0&0&l_x&1&0&0\\
+0&0&1&-1&0&-l_y&0&1&0\\
+0&0&0&0&-1&0&0&0&1\\\hline
+-1&1&0&0&0&-l_x&1&0&0\\
+0&0&-1&1&0&-l_y&0&1&0\\
+0&0&0&0&1&0&0&0&1
+\end{array}\right]\in\mathbb R^{12\times9},\qquad M_\tau N_\tau=\mathbf 0,
+\end{equation}
+\begin{equation}
+M_\tau\big[\mathbf m_x\ \mathbf m_y\ \mathbf m_z\big]=\mathrm{diag}\big(4l_y,\ -4l_x,\ 4\rho\big),\qquad
+M_f\big[\mathbf t_x\ \mathbf t_y\ \mathbf t_z\big]=4I_3,\qquad \rho=l_x^2+l_y^2 .
+\end{equation}
+The torque modes are shown in Fig.~\ref{fig:pte}.
 \begin{figure}[ht]
 \centering
 \includegraphics[width=0.75\linewidth]{pte_modes.pdf}
 \caption{Top view (FLU) of the torque-producing modes $\mathbf m_x,\mathbf m_y,\mathbf m_z$ that, together with $\mathbf n_1$--$\mathbf n_6$ (Fig.~\ref{fig:null}), span the nine-dimensional force null space $\mathcal N(M_f)$ used by PTE. Each yields zero net force and a pure roll, pitch or yaw torque.}\label{fig:pte}
-\end{figure} PTE (Section~\ref{sec:pte}) selects, within this nine-dimensional space, the directions that generate the remaining torque.
+\end{figure}
+
+\paragraph{Orthogonal decomposition.}
+The twelve vectors $\mathbf t_x,\mathbf t_y,\mathbf t_z,\mathbf m_x,\mathbf m_y,\mathbf m_z,\mathbf n_1,\dots,\mathbf n_6$ are mutually orthogonal and split $\mathbb R^{12}$ into three subspaces (Table~\ref{tab:decomp}),
+\begin{equation}
+\mathcal N(M_f)=\mathcal N(M)\oplus\operatorname{span}\{\mathbf m_x,\mathbf m_y,\mathbf m_z\},\qquad
+\mathcal N(M_\tau)=\mathcal N(M)\oplus\operatorname{span}\{\mathbf t_x,\mathbf t_y,\mathbf t_z\},
+\end{equation}
+and the six columns of $M^\dagger$ are exactly the $\mathbf t$ and $\mathbf m$ modes:
+\begin{equation}
+M^\dagger=\big[\mathbf t_x\ \mathbf t_y\ \mathbf t_z\ \mathbf m_x\ \mathbf m_y\ \mathbf m_z\big]\,
+\mathrm{diag}\Big(\tfrac14,\tfrac14,\tfrac14,\tfrac{1}{4l_y},-\tfrac{1}{4l_x},\tfrac{1}{4\rho}\Big).
+\end{equation}
+\begin{table}[ht]
+\centering
+\caption{Orthogonal decomposition of the thrust space $\mathbb R^{12}$.}\label{tab:decomp}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Subspace & Dim. & Net force & Net torque & Contained in\\
+\midrule
+$\operatorname{span}\{\mathbf t_x,\mathbf t_y,\mathbf t_z\}$ & 3 & yes & no & $\mathcal N(M_\tau)$\\
+$\operatorname{span}\{\mathbf m_x,\mathbf m_y,\mathbf m_z\}$ & 3 & no & yes & $\mathcal N(M_f)$\\
+$\mathcal N(M)=\operatorname{span}\{\mathbf n_1,\dots,\mathbf n_6\}$ & 6 & no & no & both\\
+\bottomrule
+\end{tabular}
+\end{table}
+Consequently, the torque-free baseline (Section~\ref{sec:baseline}) uses only the $\mathbf t$ modes; PTE (Section~\ref{sec:pte}) uses only the $\mathbf m$ modes when all thrusters are active, since its minimum-norm solution excludes any $N_M$ component and equals $\f_\Delta=M^\dagger[\mathbf 0;\Delta\tauv]$, and it uses the force null space of the remaining thrusters once saturated ones are removed; and the inward-tilt step (Section~\ref{sec:nito}) uses only $\hat{\mathbf n}_{\mathrm{in}}\in\mathcal N(M)$. The three steps act on mutually orthogonal subspaces and do not interfere.
 
 \subsection{Direction-preserving projection}
 \paragraph{Force} (onto $\tilde{\mathcal U}_f$, vertical first):
@@ -660,7 +721,7 @@ r=\big\|\diag(a_x,a_y,a_z)^{-1}\uu_{\tau,r}\big\|,\qquad
 \end{equation}
 with $a_k=a_k(u_{f,d,z})$ from \eqref{eq:cams}. The allocation target is $\uu_d=[\uu_{f,d};\uu_{\tau,d}]$.
 
-\subsection{Torque-free baseline}
+\subsection{Torque-free baseline}\label{sec:baseline}
 \begin{equation}
 \f_i^{(0)}=\frac{\uu_{f,d}}{N},\qquad
 M_f\f^{(0)}=\uu_{f,d},\qquad
@@ -734,11 +795,11 @@ Since $M\hat{\mathbf n}_{\mathrm{in}}=\mathbf 0$ holds exactly, $M(k\beta\hat{\m
 \begin{itemize}
 \item At hover ($f_{z,i}=T=mg/4$), $\beta=T\tan\gamma$: every thruster tilts by exactly $\gamma$, $f_{z,i}$ is unchanged and $\|\f_i\|=T/\cos\gamma$ (3.5\% more thrust at $\gamma=15^\circ$, 6.4\% at $20^\circ$).
 \item In general flight, $\gamma$ is the radial tilt referred to the mean vertical thrust; thruster $i$ tilts by $\arctan\big(\langle\f_{i,xy},\bm\iota_i\rangle/f_{z,i}\big)$, so thrusters with less vertical thrust tilt more.
-\item The radial direction makes an angle $\arctan(l_y/l_x)=52.6^\circ$ with the $x$ axis, hence $|\eta_x|>|\eta_y|$; at hover with $\gamma=15^\circ$ they are $11.9^\circ$ and $9.2^\circ$.
+\item The radial direction makes an angle $\arctan(l_y/l_x)$ with the $x$ axis, i.e.\ $45^\circ$ for the present square frame ($l_x=l_y=0.16$~m), so the two gimbal angles are nearly equal: at hover with $\gamma=15^\circ$, $|\eta_x|\approx10.5^\circ$ and $|\eta_y|\approx10.7^\circ$.
 \item Outward tilt is obtained with $\gamma<0$; all results are symmetric.
 \end{itemize}
 
-\subsection{Inverse thrust-vector kinematics}
+\subsection{Inverse thrust-vector kinematics}\label{sec:ik}
 \begin{equation}
 T_i=\|\f_i\|,\qquad \eta_{x,i}=\arcsin\Big(-\frac{f_{y,i}}{T_i}\Big),\qquad \eta_{y,i}=\atantwo(f_{x,i},f_{z,i}),
 \end{equation}
@@ -748,5 +809,44 @@ u_{m,i}=\frac{T_i-T_0}{c_l},\qquad
 u_{s,ij}=\frac{2g_{ij}\eta_{j,i}}{\eta_{ij}^{\max}-\eta_{ij}^{\min}},\quad j\in\{x,y\},
 \end{equation}
 where $c_l,T_0$ are the thrust--throttle coefficients, $g_{ij}$ the gear ratio, and $\eta_{ij}^{\max/\min}$ the servo angle limits.
+
+
+\subsection{Integration of the allocation result}\label{sec:integration}
+\paragraph{General form.} The terms produced in Sections~\ref{sec:baseline}--\ref{sec:nito} are simply summed:
+\begin{equation}
+\boxed{\ \f=\underbrace{\f^{(0)}}_{\text{baseline}}
++\underbrace{\sum_{k}d_k\,\f_c^{(k)}}_{\text{TWA}}
++\underbrace{\sum_{l}d'_l\,\f_\Delta^{(l)}}_{\text{PTE}}
++\underbrace{k\,\beta\,\hat{\mathbf n}_{\mathrm{in}}}_{\text{inward tilt}}\ }
+\end{equation}
+where
+\begin{itemize}
+\item $\uu_d=[\uu_{f,d};\uu_{\tau,d}]$ is the projected target wrench;
+\item $\f_i^{(0)}=\uu_{f,d}/N$ realizes the force exactly and produces no torque;
+\item $\f_c^{(k)}=M_\varepsilon^\dagger[\mathbf 0;\uu_{\tau,d}]$ is the direction of the $k$th TWA step over the unsaturated set $\mathcal N_\varepsilon$, with step $d_k$ taken until a thruster reaches the boundary of $\mathcal U_{f,i}$;
+\item $\f_\Delta^{(l)}=N_{f,\varepsilon}(M_\tau N_{f,\varepsilon})^\dagger(\uu_{\tau,d}-M_\tau\f)$ is the direction of the $l$th PTE step, which adds torque only within the force null space of the remaining thrusters;
+\item $\beta=\tfrac{F_z}{4}\tan\gamma-\tfrac14\langle\hat{\mathbf n}_{\mathrm{in}},\f\rangle$ and $k\in[0,1]$ is set by the thrust and gimbal limits.
+\end{itemize}
+The result satisfies
+\begin{equation}
+M\f=\begin{bmatrix}\uu_{f,d}\\ s\,\uu_{\tau,d}\end{bmatrix},\qquad
+s=c+c_\tau=\sum_k d_k+\sum_l d'_l\in[0,1],\qquad
+\f_i\in\mathcal U_{f,i}\ \ \forall i,
+\end{equation}
+i.e.\ the force is realized exactly and the torque keeps its direction and is only scaled; the inward-tilt term lies in $\mathcal N(M)$ and does not affect this relation; and since every step uses the largest feasible step size, all thrusters stay inside their attainable sets.
+
+\paragraph{Closed form without saturation.} If $\uu_d$ is attainable and no thruster saturates, TWA reaches $c=1$ in one step, PTE is not executed and $\f_c=M^\dagger[\mathbf 0;\uu_{\tau,d}]$, so
+\begin{equation}
+\f=M^\dagger\uu_d+k\beta\,\hat{\mathbf n}_{\mathrm{in}} .
+\end{equation}
+In terms of the orthogonal modes of Section~\ref{sec:nullspace}, with $(\tau_x,\tau_y,\tau_z)=\uu_{\tau,d}$ and $\rho=l_x^2+l_y^2$,
+\begin{equation}
+\f=\underbrace{\tfrac14\big(u_{f,x}\mathbf t_x+u_{f,y}\mathbf t_y+u_{f,z}\mathbf t_z\big)}_{\text{force: }\mathbf t\text{ modes}}
++\underbrace{\tfrac{\tau_x}{4l_y}\mathbf m_x-\tfrac{\tau_y}{4l_x}\mathbf m_y+\tfrac{\tau_z}{4\rho}\mathbf m_z}_{\text{torque: }\mathbf m\text{ modes}}
++\underbrace{k\beta\,\hat{\mathbf n}_{\mathrm{in}}}_{\text{inward tilt: }\mathcal N(M)},
+\end{equation}
+whose three parts are mutually orthogonal and affect only the force, only the torque, and neither, respectively.
+
+\paragraph{With saturation.} Once a thruster leaves $\mathcal N_\varepsilon$, $M_\varepsilon^\dagger$ and $N_{f,\varepsilon}$ are computed from the remaining thrusters and the torque increments are no longer combinations of the $\mathbf m$ modes, so the general form must be used. Nevertheless $M\f=[\uu_{f,d};\,s\,\uu_{\tau,d}]$ still holds, which is the property used in Proposition~\ref{prop:wrench} and Lemma~\ref{lem:feasible}. Finally, each $\f_i$ is converted to thrust $T_i$ and gimbal angles $\eta_{x,i},\eta_{y,i}$ as in Section~\ref{sec:ik}.
 
 \end{document}
