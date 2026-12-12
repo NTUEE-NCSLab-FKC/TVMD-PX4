@@ -170,6 +170,30 @@ J=J_{\mathrm{nav}}+\sum_{i=1}^{N}\Big[J_a+m_a\big(\|\rr_i\|^2I_3-\rr_i\rr_i^\top
 \end{equation}
 The model neglects gimbal and propeller dynamics (reaction torques, CoM shift, gyroscopic effects); the Gazebo simulation model includes them.
 
+\paragraph{Twist form (equivalent compact representation).} With the body-frame velocity $\vv_B=R^\top\vv$ and the angular velocity, define the twist $\bm\xi=[\vv_B;\w]\in\mathbb R^6$, ordered like the wrench $\uu=[\F_B;\tauv_B]$:
+\begin{equation}\label{eq:twist}
+\dot\p=R\,\vv_B,\qquad \dot R=R\hatx{\w},\qquad
+G\,\dot{\bm\xi}=C(\bm\xi)\,\bm\xi+\uu+\mathbf g_B,\qquad \uu=M\f,
+\end{equation}
+\begin{equation}
+G=\begin{bmatrix}mI_3&0\\0&J\end{bmatrix},\qquad
+C(\bm\xi)=\begin{bmatrix}-m\hatx{\w}&0\\0&\hatx{J\w}\end{bmatrix},\qquad
+\mathbf g_B=\begin{bmatrix}-mg\,R^\top\ee_3\\\mathbf 0\end{bmatrix}.
+\end{equation}
+Since $\vv=R\vv_B$, $m\dot\vv=R(m\dot\vv_B+\w\times m\vv_B)=R\F_B-mg\ee_3$, so \eqref{eq:twist} is equivalent to \eqref{eq:dyn}; with the pose $T=\begin{bmatrix}R&\p\\0&1\end{bmatrix}\in SE(3)$ the kinematics read $\dot T=T\hat{\bm\xi}$. Three properties follow: (i) the allocation enters the dynamics directly, $\uu=M\f$ acts on all six degrees of freedom, and $\rank M=6$ means full actuation; (ii) $\bm\xi^\top\uu$ is the power delivered by the thrusters; (iii) $C(\bm\xi)$ is skew-symmetric, $\bm\xi^\top C(\bm\xi)\bm\xi=0$, so the kinetic energy $\tfrac12\bm\xi^\top G\bm\xi$ changes at the rate $\bm\xi^\top(\uu+\mathbf g_B)$. The control design (Section~\ref{sec:control}) keeps the world-frame velocity form, in which the translational error is decoupled from the attitude.
+
+\paragraph{External disturbances.} Adding an external force $\mathbf f_{\mathrm{ext}}$ (world frame) and torque $\tauv_{\mathrm{ext}}$ (body frame) at the center of mass, e.g.\ gusts, contact, or a push on the airframe,
+\begin{equation}
+m\dot\vv=R\F_B-mg\ee_3+\mathbf f_{\mathrm{ext}},\qquad
+J\dot\w+\w\times J\w=\tauv_B+\tauv_{\mathrm{ext}},
+\end{equation}
+or in twist form
+\begin{equation}
+G\,\dot{\bm\xi}=C(\bm\xi)\,\bm\xi+M\f+\mathbf g_B+\mathbf w_{\mathrm{ext}},\qquad
+\mathbf w_{\mathrm{ext}}=\begin{bmatrix}R^\top\mathbf f_{\mathrm{ext}}\\\tauv_{\mathrm{ext}}\end{bmatrix}.
+\end{equation}
+Because $M$ has full row rank, every $\mathbf w_{\mathrm{ext}}$ lies in the range of the actuation (a matched disturbance) and can be cancelled exactly as long as the required compensating wrench remains attainable; beyond that, the saturation and the attitude constraint regulator of Section~\ref{sec:control} take over. In the closed loop of Section~\ref{sec:control}, (E1) becomes $\dot{\mathbf e}_v=-K_p\mathbf e_p-K_v\mathbf e_v-\mathbf f_{\mathrm{ext}}/m$ and (E2) becomes $J\dot{\mathbf e}_\omega=-k_R\mathbf e_R-k_\omega\mathbf e_\omega+\tauv_{\mathrm{ext}}$; bounded disturbances yield uniformly ultimately bounded errors, handled as in Corollary~1.
+
 \subsection{Attainable force space (AFS): elliptic-cone approximation}
 The exact admissible set of one thruster, in $\mathcal F_{B_i}$ and by \eqref{eq:thruster}, is
 \begin{equation}\label{eq:Ufi}
@@ -219,7 +243,7 @@ a_z=\sum_i\max_{\f_i\in\mathcal U_{f,i},\,f_{z,i}=F_z/N}|x_if_{y,i}-y_if_{x,i}|,
 where $a_x,a_y$ are the roll/pitch torques available from differential thrust, $a_z$ is the maximum yaw torque from tangential components at $f_{z,i}=F_z/N$ (computed numerically), and $s_\tau$ is a safety factor ($0.7$ in the implementation).
 
 %==========================================================================
-\section{Control}
+\section{Control}\label{sec:control}
 
 \subsection{Position controller}
 

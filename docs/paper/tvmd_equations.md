@@ -128,6 +128,30 @@ J=J_{\mathrm{nav}}+\sum_{i=1}^{N}\Big[J_a+m_a\big(\|\mathbf r_i\|^2I_3-\mathbf r
 $$
 此模型忽略萬向架與螺旋槳的動態（反作用力矩、質心移動、陀螺效應）；模擬中的 Gazebo 模型則包含這些效應。
 
+**Twist 形式（等價的精簡寫法）。** 以機體座標速度 $\mathbf v_B=R^\top\mathbf v$ 與角速度組成 twist $\boldsymbol\xi=[\mathbf v_B;\boldsymbol\omega]\in\mathbb R^6$，並與力旋量 $\mathbf u=[\mathbf F_B;\boldsymbol\tau_B]$ 採相同順序：
+$$
+\dot{\mathbf p}=R\,\mathbf v_B,\qquad \dot R=R[\boldsymbol\omega]_\times,\qquad
+G\,\dot{\boldsymbol\xi}=C(\boldsymbol\xi)\,\boldsymbol\xi+\mathbf u+\mathbf g_B,\qquad \mathbf u=M\mathbf f,
+$$
+$$
+G=\begin{bmatrix}mI_3&0\\0&J\end{bmatrix},\qquad
+C(\boldsymbol\xi)=\begin{bmatrix}-m[\boldsymbol\omega]_\times&0\\0&[J\boldsymbol\omega]_\times\end{bmatrix},\qquad
+\mathbf g_B=\begin{bmatrix}-mg\,R^\top\mathbf e_3\\\mathbf 0\end{bmatrix}.
+$$
+由 $\mathbf v=R\mathbf v_B$ 得 $m\dot{\mathbf v}=R\big(m\dot{\mathbf v}_B+\boldsymbol\omega\times m\mathbf v_B\big)=R\mathbf F_B-mg\mathbf e_3$，與上式等價；以位姿矩陣 $T=\begin{bmatrix}R&\mathbf p\\0&1\end{bmatrix}\in SE(3)$ 表示，運動學為 $\dot T=T\hat{\boldsymbol\xi}$。此形式有三點性質：(i) 分配直接進入動力學，$\mathbf u=M\mathbf f$ 作用於全部六個自由度，$\operatorname{rank}M=6$ 即全驅動；(ii) $\boldsymbol\xi^\top\mathbf u$ 為推力所做的功率；(iii) $C(\boldsymbol\xi)$ 為斜對稱，$\boldsymbol\xi^\top C(\boldsymbol\xi)\boldsymbol\xi=0$，故動能 $\tfrac12\boldsymbol\xi^\top G\boldsymbol\xi$ 的變化率等於 $\boldsymbol\xi^\top(\mathbf u+\mathbf g_B)$。控制設計（第 2 章）仍使用世界座標速度的形式，使平移誤差與姿態解耦。
+
+**外力擾動。** 加入作用於質心的外力 $\mathbf f_{\mathrm{ext}}$（世界座標）與外力矩 $\boldsymbol\tau_{\mathrm{ext}}$（機體座標），例如陣風、接觸或推動機體：
+$$
+m\dot{\mathbf v}=R\,\mathbf F_B-mg\,\mathbf e_3+\mathbf f_{\mathrm{ext}},\qquad
+J\dot{\boldsymbol\omega}+\boldsymbol\omega\times J\boldsymbol\omega=\boldsymbol\tau_B+\boldsymbol\tau_{\mathrm{ext}},
+$$
+或以 twist 形式
+$$
+G\,\dot{\boldsymbol\xi}=C(\boldsymbol\xi)\,\boldsymbol\xi+M\mathbf f+\mathbf g_B+\mathbf w_{\mathrm{ext}},\qquad
+\mathbf w_{\mathrm{ext}}=\begin{bmatrix}R^\top\mathbf f_{\mathrm{ext}}\\\boldsymbol\tau_{\mathrm{ext}}\end{bmatrix}.
+$$
+因為 $M$ 列滿秩，任何 $\mathbf w_{\mathrm{ext}}$ 都落在致動輸入的範圍內（matched disturbance），只要所需的補償力旋量仍在可達集合內，就能以 $\mathbf u=-\mathbf w_{\mathrm{ext}}+\cdots$ 完全抵消；超出可達集合時則由第 2 章的飽和與姿態約束調節器處理。代入第 2 章的閉迴路，(E1) 變為 $\dot{\mathbf e}_v=-K_p\mathbf e_p-K_v\mathbf e_v-\mathbf f_{\mathrm{ext}}/m$，(E2) 變為 $J\dot{\mathbf e}_\omega=-k_R\mathbf e_R-k_\omega\mathbf e_\omega+\boldsymbol\tau_{\mathrm{ext}}$；有界的擾動使誤差一致最終有界，與 Corollary 1 的處理相同。
+
 ### 1.6 可達力空間（AFS）：橢圓錐近似
 **單一推力器的精確可行集**（在 $\mathcal F_{\mathcal B_i}$，由 (1.3)）：
 $$
