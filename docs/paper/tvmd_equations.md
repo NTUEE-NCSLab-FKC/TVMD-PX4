@@ -784,4 +784,28 @@ $$
 $$
 三部分互相正交，分別只影響力、只影響力矩、兩者皆不影響。
 
-**有飽和時。** 一旦有推力器被移出 $\mathcal N_\varepsilon$，$M_\varepsilon^\dagger$ 與 $N_{f,\varepsilon}$ 只以剩餘推力器計算，力矩增量不再是 $\mathbf m$ 模態的組合，須使用一般形式；但 $M\mathbf f=[\mathbf u_{f,d};\,s\,\mathbf u_{\tau,d}]$ 仍成立，這正是 Proposition 1 與 Lemma 1 所用的性質。最後由 3.7 將每個 $\mathbf f_i$ 轉為推力 $T_i$ 與萬向架角度 $\eta_{x,i},\eta_{y,i}$。
+**有飽和時：偽逆解加上 TWA 與 PTE 的修正。** 上式中的 TWA 只走了一步：第一步的方向 $\mathbf f_c^{(1)}=M^\dagger[\mathbf 0;\mathbf u_{\tau,d}]$ 可走滿 $d_1=1$，且 $\mathbf f^{(0)}=M^\dagger[\mathbf u_{f,d};\mathbf 0]$（對稱機架下即平分），兩者合起來就是 $M^\dagger\mathbf u_d$。若 $M^\dagger\mathbf u_d$ 會使某顆推力器超出 $\mathcal U_{f,i}$，第一步在該推力器碰到邊界時停下（$d_1<1$），將其移除後以剩餘推力器繼續：
+$$
+\mathbf f=\mathbf f^{(0)}
++\underbrace{d_1\,M^\dagger[\mathbf 0;\mathbf u_{\tau,d}]}_{\text{TWA 第 1 步（截短）}}
++\underbrace{\sum_{k\ge2}d_k\,M_{\varepsilon_k}^\dagger[\mathbf 0;\mathbf u_{\tau,d}]}_{\text{TWA 後續步（推力器變少）}}
++\underbrace{\sum_l d'_l\,\mathbf f_\Delta^{(l)}}_{\text{PTE}}
++k\beta\,\hat{\mathbf n}_{\mathrm{in}} .
+$$
+等價地寫成偽逆解加上修正：
+$$
+\boxed{\ \mathbf f=M^\dagger\mathbf u_d
+\ \underbrace{-\,(1-d_1)\,M^\dagger[\mathbf 0;\mathbf u_{\tau,d}]}_{\text{第 1 步未走完的部分}}
+\ \underbrace{+\sum_{k\ge2}d_k\,\mathbf f_c^{(k)}}_{\text{TWA 修正}}
+\ \underbrace{+\sum_l d'_l\,\mathbf f_\Delta^{(l)}}_{\text{PTE 修正}}
+\ +\,k\beta\,\hat{\mathbf n}_{\mathrm{in}}\ }
+$$
+即先扣掉 $M^\dagger$ 解中做不到的部分，再以未飽和的推力器（TWA）與力零空間（PTE）盡量補回。無飽和時 $d_1=1$、後兩個修正項為零，退化為上面的閉式解。補完後
+$$
+M\mathbf f=\begin{bmatrix}\mathbf u_{f,d}\\ (c+c_\tau)\,\mathbf u_{\tau,d}\end{bmatrix},\qquad c=\sum_k d_k,\quad c_\tau=\sum_l d'_l :
+$$
+若補得回來（$c+c_\tau=1$），力旋量仍等於 $\mathbf u_d$，只是推力分配與 $M^\dagger\mathbf u_d$ 不同（飽和的推力器停在邊界）；若補不回來（$c+c_\tau<1$），力仍精確，力矩方向不變、只縮放。一旦有推力器被移除，$M_\varepsilon^\dagger$ 與 $N_{f,\varepsilon}$ 只以剩餘推力器計算，修正項不再是 $\mathbf m$ 模態的組合。上述關係正是 Proposition 1 與 Lemma 1 所用的性質。
+
+**兩種層級的飽和。** (i) 力旋量層級（3.2 投影）：要求的 $\mathbf u$ 超出可達空間時先縮為 $\mathbf u_d$，公式形式不變，只是以 $\mathbf u_d$ 取代 $\mathbf u$。(ii) 推力器層級（TWA、PTE）：$\mathbf u_d$ 在可達空間內，但 $M^\dagger\mathbf u_d$ 會使個別推力器越界，這時才出現上述修正項。
+
+最後由 3.7 將每個 $\mathbf f_i$ 轉為推力 $T_i$ 與萬向架角度 $\eta_{x,i},\eta_{y,i}$。

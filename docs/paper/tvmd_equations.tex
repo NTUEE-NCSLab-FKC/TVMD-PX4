@@ -704,7 +704,7 @@ $\mathcal N(M)=\operatorname{span}\{\mathbf n_1,\dots,\mathbf n_6\}$ & 6 & no & 
 \end{table}
 Consequently, the torque-free baseline (Section~\ref{sec:baseline}) uses only the $\mathbf t$ modes; PTE (Section~\ref{sec:pte}) uses only the $\mathbf m$ modes when all thrusters are active, since its minimum-norm solution excludes any $N_M$ component and equals $\f_\Delta=M^\dagger[\mathbf 0;\Delta\tauv]$, and it uses the force null space of the remaining thrusters once saturated ones are removed; and the inward-tilt step (Section~\ref{sec:nito}) uses only $\hat{\mathbf n}_{\mathrm{in}}\in\mathcal N(M)$. The three steps act on mutually orthogonal subspaces and do not interfere.
 
-\subsection{Direction-preserving projection}
+\subsection{Direction-preserving projection}\label{sec:proj}
 \paragraph{Force} (onto $\tilde{\mathcal U}_f$, vertical first):
 \begin{equation}
 u_{f,z}\leftarrow\sat_{[NT_{\min},NT_{\max}]}(u_{f,z}),\qquad
@@ -847,6 +847,30 @@ In terms of the orthogonal modes of Section~\ref{sec:nullspace}, with $(\tau_x,\
 \end{equation}
 whose three parts are mutually orthogonal and affect only the force, only the torque, and neither, respectively.
 
-\paragraph{With saturation.} Once a thruster leaves $\mathcal N_\varepsilon$, $M_\varepsilon^\dagger$ and $N_{f,\varepsilon}$ are computed from the remaining thrusters and the torque increments are no longer combinations of the $\mathbf m$ modes, so the general form must be used. Nevertheless $M\f=[\uu_{f,d};\,s\,\uu_{\tau,d}]$ still holds, which is the property used in Proposition~\ref{prop:wrench} and Lemma~\ref{lem:feasible}. Finally, each $\f_i$ is converted to thrust $T_i$ and gimbal angles $\eta_{x,i},\eta_{y,i}$ as in Section~\ref{sec:ik}.
+\paragraph{With saturation: pseudo-inverse solution plus TWA and PTE corrections.} In the closed form above TWA takes a single step: the first direction $\f_c^{(1)}=M^\dagger[\mathbf 0;\uu_{\tau,d}]$ is taken in full ($d_1=1$), and $\f^{(0)}=M^\dagger[\uu_{f,d};\mathbf 0]$ (the equal split for a symmetric frame), so together they give $M^\dagger\uu_d$. If $M^\dagger\uu_d$ would drive a thruster outside $\mathcal U_{f,i}$, the first step stops when that thruster reaches the boundary ($d_1<1$); the thruster is removed and the allocation continues with the remaining ones:
+\begin{equation}
+\f=\f^{(0)}
++\underbrace{d_1\,M^\dagger[\mathbf 0;\uu_{\tau,d}]}_{\text{TWA step 1 (truncated)}}
++\underbrace{\sum_{k\ge2}d_k\,M_{\varepsilon_k}^\dagger[\mathbf 0;\uu_{\tau,d}]}_{\text{later TWA steps}}
++\underbrace{\sum_l d'_l\,\f_\Delta^{(l)}}_{\text{PTE}}
++k\beta\,\hat{\mathbf n}_{\mathrm{in}} .
+\end{equation}
+Equivalently, as the pseudo-inverse solution plus corrections,
+\begin{equation}
+\boxed{\ \f=M^\dagger\uu_d
+\ \underbrace{-\,(1-d_1)\,M^\dagger[\mathbf 0;\uu_{\tau,d}]}_{\text{unrealized part of step 1}}
+\ \underbrace{+\sum_{k\ge2}d_k\,\f_c^{(k)}}_{\text{TWA correction}}
+\ \underbrace{+\sum_l d'_l\,\f_\Delta^{(l)}}_{\text{PTE correction}}
+\ +\,k\beta\,\hat{\mathbf n}_{\mathrm{in}}\ }
+\end{equation}
+that is, the part of the pseudo-inverse solution that cannot be realized is removed and then recovered as far as possible with the unsaturated thrusters (TWA) and the force null space (PTE). Without saturation $d_1=1$ and both corrections vanish, recovering the closed form. The result satisfies
+\begin{equation}
+M\f=\begin{bmatrix}\uu_{f,d}\\ (c+c_\tau)\,\uu_{\tau,d}\end{bmatrix},\qquad c=\sum_k d_k,\quad c_\tau=\sum_l d'_l .
+\end{equation}
+If the corrections recover everything ($c+c_\tau=1$) the wrench still equals $\uu_d$, although the thrust distribution differs from $M^\dagger\uu_d$ because saturated thrusters stay on their boundaries; otherwise ($c+c_\tau<1$) the force is still exact and the torque keeps its direction and is only scaled. Once a thruster is removed, $M_\varepsilon^\dagger$ and $N_{f,\varepsilon}$ are computed from the remaining thrusters and the corrections are no longer combinations of the $\mathbf m$ modes. This relation is the property used in Proposition~\ref{prop:wrench} and Lemma~\ref{lem:feasible}.
+
+\paragraph{Two levels of saturation.} (i) At the wrench level (projection, Section~\ref{sec:proj}), a request $\uu$ outside the attainable set is first scaled to $\uu_d$; the formulas are unchanged with $\uu_d$ in place of $\uu$. (ii) At the thruster level (TWA and PTE), $\uu_d$ is attainable but $M^\dagger\uu_d$ would drive individual thrusters out of bounds; only then do the correction terms appear.
+
+Finally, each $\f_i$ is converted to thrust $T_i$ and gimbal angles $\eta_{x,i},\eta_{y,i}$ as in Section~\ref{sec:ik}.
 
 \end{document}
