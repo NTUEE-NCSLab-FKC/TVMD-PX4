@@ -336,6 +336,12 @@ J\dot\ee_\omega=-k_R\ee_R-k_\omega\ee_\omega .
 \end{equation}
 Because the force is projected with the measured attitude, \eqref{eq:E1} and \eqref{eq:E2} are fully decoupled.
 
+\paragraph{Twist tracking error.} With the twist $\bm\xi=[\vv_B;\w]$ of \eqref{eq:twist}, the desired twist expressed in the current body frame is $\bm\xi_d=[R^\top\vv_r;\ R^\top R_d\w_d]$, and the twist tracking error is
+\begin{equation}
+\ee_\xi=\bm\xi-\bm\xi_d=\begin{bmatrix}R^\top(\vv-\vv_r)\\ \w-R^\top R_d\w_d\end{bmatrix}=\begin{bmatrix}-R^\top\ee_v\\ \ee_\omega\end{bmatrix}\in\mathbb R^6 .
+\end{equation}
+Its angular part is $\ee_\omega$; its translational part is $\ee_v$ rotated into the body frame with the opposite sign (errors here are reference minus actual, whereas $\ee_\xi$ is actual minus desired). Hence $\|\ee_\xi\|^2=\|\ee_v\|^2+\|\ee_\omega\|^2$, and the error kinetic energy $\tfrac12\ee_\xi^\top\diag(I_3,J)\,\ee_\xi=\tfrac12\|\ee_v\|^2+\tfrac12\ee_\omega^\top J\ee_\omega$ (translation normalized per unit mass) is exactly the kinetic part of $\mathcal V$ in Theorem~\ref{thm:local}. The analysis keeps the world-frame $\ee_v$, in which the translational error is decoupled from the attitude.
+
 \begin{assumption}[Reference]\label{as:ref}
 $\p_r,\vv_r,\mathbf a_r,\dot{\mathbf a}_r$ are bounded; $R_d(t)$ is piecewise continuously differentiable with $\|\w_d\|\le\bar\omega_d$ and $\|\dot\w_d\|\le\bar{\dot\omega}_d$.
 \end{assumption}

@@ -307,6 +307,12 @@ J\dot{\mathbf e}_\omega=-k_R\mathbf e_R-k_\omega\mathbf e_\omega. \tag{E2}
 $$
 因為力以**量測姿態** $R$ 投影（2.1.2），平移誤差 (E1) 與姿態誤差 (E2) 完全解耦。
 
+**Twist 追蹤誤差。** 以 1.5 的 twist $\boldsymbol\xi=[\mathbf v_B;\boldsymbol\omega]$ 表示時，期望 twist 轉到目前機體座標為 $\boldsymbol\xi_d=[R^\top\mathbf v_r;\ R^\top R_d\boldsymbol\omega_d]$，twist 追蹤誤差定義為
+$$
+\mathbf e_\xi=\boldsymbol\xi-\boldsymbol\xi_d=\begin{bmatrix}R^\top(\mathbf v-\mathbf v_r)\\ \boldsymbol\omega-R^\top R_d\boldsymbol\omega_d\end{bmatrix}=\begin{bmatrix}-R^\top\mathbf e_v\\ \mathbf e_\omega\end{bmatrix}\in\mathbb R^6 .
+$$
+角速度部分即 $\mathbf e_\omega$；平移部分為 $\mathbf e_v$ 轉到機體座標並反號（本文誤差採「參考減實際」，$\mathbf e_\xi$ 採「實際減期望」），故 $\|\mathbf e_\xi\|^2=\|\mathbf e_v\|^2+\|\mathbf e_\omega\|^2$，誤差動能可寫成 $\tfrac12\mathbf e_\xi^\top\mathrm{diag}(I_3,J)\,\mathbf e_\xi=\tfrac12\|\mathbf e_v\|^2+\tfrac12\mathbf e_\omega^\top J\mathbf e_\omega$（平移以單位質量正規化），即 Theorem 1 中 $\mathcal V$ 的動能部分。分析仍以世界座標的 $\mathbf e_v$ 進行，使平移誤差與姿態解耦。
+
 **Assumption 1（參考訊號）：** $\mathbf p_r,\mathbf v_r,\mathbf a_r,\dot{\mathbf a}_r$ 有界；$R_d(t)$ 分段連續可微，$\|\boldsymbol\omega_d\|\le\bar\omega_d$、$\|\dot{\boldsymbol\omega}_d\|\le\bar{\dot\omega}_d$。
 
 **Assumption 2（名目可行性）：** 參考軌跡的名目力滿足 $0<\underline f_r\le\|\mathbf f_r\|\le\bar f_r$，且姿態讓步角 $\sigma_Y<\bar\sigma$。
