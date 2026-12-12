@@ -504,7 +504,7 @@ $$
 ---
 
 ## 3 Control Allocation
-令 $\mathbf u_r=[\mathbf u_{f,r};\mathbf u_{\tau,r}]=[\mathbf F_B;\boldsymbol\tau_B]$ 為控制器要求的力旋量（推力器模型一律採用 (1.3) 的 PX4 形式），$M=[M_f;M_\tau]$，$M_f=[R_z(\psi_1)\ \cdots\ R_z(\psi_N)]$，$M_\tau=[[\mathbf r_1]_\times R_z(\psi_1)\ \cdots\ [\mathbf r_N]_\times R_z(\psi_N)]$。先在 3.1 給出 $M$ 的擬反矩陣與零空間，接著分配分為五步：方向保持投影 → 無力矩基準 → TWA → PTE → 零空間內傾最佳化。
+令 $\mathbf u_r=[\mathbf u_{f,r};\mathbf u_{\tau,r}]=[\mathbf F_B;\boldsymbol\tau_B]$ 為控制器要求的力旋量（推力器模型一律採用 (1.3) 的 PX4 形式），$M=[M_f;M_\tau]$，$M_f=[R_z(\psi_1)\ \cdots\ R_z(\psi_N)]$，$M_\tau=[[\mathbf r_1]_\times R_z(\psi_1)\ \cdots\ [\mathbf r_N]_\times R_z(\psi_N)]$。先在 3.1 給出 $M$ 的擬反矩陣與零空間、3.2 給出各步共用的步長計算，接著分配分為五步：方向保持投影 → 無力矩基準 → TWA → PTE → 零空間內傾最佳化。
 
 ### 3.1 擬反矩陣與零空間
 本機 $\psi_i=0$、$\mathbf r_i=(\pm l_x,\pm l_y,0)$ 且 $\sum_i\mathbf r_i=\mathbf 0$，力與力矩的交叉項相互抵消，$MM^\top$ 為對角矩陣：
@@ -569,9 +569,9 @@ $$
 $$
 P_N=I_{12}-M^\dagger M=N_M(N_M^\top N_M)^{-1}N_M^\top=\frac14\sum_{k=1}^{5}\mathbf n_k\mathbf n_k^\top+\frac{1}{4\rho}\,\mathbf n_6\mathbf n_6^\top.
 $$
-這些模態的總力與總力矩皆為零。往內傾的推力 $\mathbf f_i\propto-(x_i,y_i,0)$ 等於 $-(l_x\mathbf n_1+l_y\mathbf n_3)$，完全落在零空間內；反向的外傾 $l_x\mathbf n_1+l_y\mathbf n_3$ 亦同。所以 3.6 的內傾最佳化不改變力旋量。
+這些模態的總力與總力矩皆為零。往內傾的推力 $\mathbf f_i\propto-(x_i,y_i,0)$ 等於 $-(l_x\mathbf n_1+l_y\mathbf n_3)$，完全落在零空間內；反向的外傾 $l_x\mathbf n_1+l_y\mathbf n_3$ 亦同。所以 3.7 的內傾最佳化不改變力旋量。
 
-此處 $l_x,l_y$ 是**方向權重**而非長度：$l_x\mathbf n_1+l_y\mathbf n_3$ 讓每顆推力器的水平分量為 $(\pm l_x,\pm l_y)\parallel\mathbf r_{i,xy}$，正好沿力臂徑向，大小為 $r=\sqrt{l_x^2+l_y^2}$；單位徑向模態為 $(l_x\mathbf n_1+l_y\mathbf n_3)/r$。若取 $\mathbf n_1+\mathbf n_3$，每顆的水平分量為 $(\pm1,\pm1)$，方向固定在 $45^\circ$ 對角線，只有在 $l_x=l_y$ 時才是徑向。本機為 450 mm 軸距的正方形機架（$l_x=l_y=0.16$ m），兩者恰好重合，內傾方向即 $-(\mathbf n_1+\mathbf n_3)$；長方形機架則須用 $l_x,l_y$ 加權。兩者都在零空間內，都不改變力旋量。傾斜**多少度**不由基底決定，而由係數大小相對於垂直推力決定（見 3.6）。
+此處 $l_x,l_y$ 是**方向權重**而非長度：$l_x\mathbf n_1+l_y\mathbf n_3$ 讓每顆推力器的水平分量為 $(\pm l_x,\pm l_y)\parallel\mathbf r_{i,xy}$，正好沿力臂徑向，大小為 $r=\sqrt{l_x^2+l_y^2}$；單位徑向模態為 $(l_x\mathbf n_1+l_y\mathbf n_3)/r$。若取 $\mathbf n_1+\mathbf n_3$，每顆的水平分量為 $(\pm1,\pm1)$，方向固定在 $45^\circ$ 對角線，只有在 $l_x=l_y$ 時才是徑向。本機為 450 mm 軸距的正方形機架（$l_x=l_y=0.16$ m），兩者恰好重合，內傾方向即 $-(\mathbf n_1+\mathbf n_3)$；長方形機架則須用 $l_x,l_y$ 加權。兩者都在零空間內，都不改變力旋量。傾斜**多少度**不由基底決定，而由係數大小相對於垂直推力決定（見 3.7）。
 
 **力零空間與力矩零空間。** 只要求總力不變時，使用 $M_f\in\mathbb R^{3\times12}$ 的零空間；只要求總力矩不變時，使用 $M_\tau\in\mathbb R^{3\times12}$ 的零空間。兩者都是 9 維，共用 $N_M$，各自再多三個模態：
 - 力矩模態（總力為零）：$\mathbf m_x$ 為 $f_z=(1,-1,1,-1)$（左側上、右側下，roll）；$\mathbf m_y$ 為 $f_z=(1,1,-1,-1)$（前排上、後排下，pitch）；$\mathbf m_z$ 為 $f_x=l_y(-1,1,-1,1)$、$f_y=l_x(1,1,-1,-1)$（切向逆時針，yaw）。
@@ -632,9 +632,54 @@ $$
 M^\dagger=\big[\mathbf t_x\ \mathbf t_y\ \mathbf t_z\ \mathbf m_x\ \mathbf m_y\ \mathbf m_z\big]\,
 \mathrm{diag}\Big(\tfrac14,\tfrac14,\tfrac14,\tfrac{1}{4l_y},-\tfrac{1}{4l_x},\tfrac{1}{4\rho}\Big).
 $$
-因此無力矩基準（3.3）只用 $\mathbf t$ 模態；PTE（3.5）在四顆推力器皆可用時只用 $\mathbf m$ 模態（最小範數解自動排除 $N_M$ 成分，$\mathbf f_\Delta=M^\dagger[\mathbf 0;\Delta\boldsymbol\tau]$），有推力器飽和被移除時則改用剩餘推力器的力零空間；NITO（3.6）只用 $\mathcal N(M)$ 中的 $\hat{\mathbf n}_{\mathrm{in}}$。三步使用互相正交的子空間，彼此不干擾。
+因此無力矩基準（3.4）只用 $\mathbf t$ 模態；PTE（3.6）在四顆推力器皆可用時只用 $\mathbf m$ 模態（最小範數解自動排除 $N_M$ 成分，$\mathbf f_\Delta=M^\dagger[\mathbf 0;\Delta\boldsymbol\tau]$），有推力器飽和被移除時則改用剩餘推力器的力零空間；NITO（3.7）只用 $\mathcal N(M)$ 中的 $\hat{\mathbf n}_{\mathrm{in}}$。三步使用互相正交的子空間，彼此不干擾。
 
-### 3.2 方向保持投影
+### 3.2 步長計算：射線與可行集邊界的交點
+TWA 的步長 $d$、PTE 的步長 $d'$ 與 NITO 的縮放 $k$ 都是同一個問題：從目前的分配 $\mathbf f$ 沿方向 $\mathbf q\in\mathbb R^{12}$ 前進，最多能走多遠而不讓任何推力器離開可行集 $\mathcal U_{f,i}$（1.6）。三者共用同一個程序（韌體 `calc_saturated_agent_id`）：
+$$
+\big(t^\star,\ i^\star\big)=\mathrm{RayStep}\big(\mathbf f,\ \mathbf q,\ \mathcal A,\ \bar t\big),\qquad
+t^\star=\min\Big(\bar t,\ \min_{i\in\mathcal A}t_i\Big),\qquad i^\star=\arg\min_{i\in\mathcal A}t_i ,
+$$
+其中 $\mathcal A$ 為要檢查的推力器集合、$\bar t$ 為步長上限，$t_i$ 是第 $i$ 顆推力器沿射線 $\mathbf p+t\mathbf q_i$（$\mathbf p=\mathbf f_i$）最先碰到邊界的 $t>0$。
+
+**單顆推力器的三個邊界。** 由 PX4 推力器模型 $\eta_y=\operatorname{atan2}(f_x,f_z)$、$\eta_x=\arcsin(-f_y/\|\mathbf f\|)$：$\eta_y$ 只與 $f_x/f_z$ 有關，固定值的集合是包含 $y$ 軸的平面（以 $y$ 軸為極軸的「經線」）；$\eta_x$ 是推力與 $xz$ 平面的夾角，固定值的集合是以 $y$ 軸為軸心的圓錐面（「緯線」）；推力大小則為球面。
+
+- $\eta_y$ 邊界（平面 $f_x=s\,f_z\tan\sigma_y$）：
+$$
+t_y=\frac{s\,p_z\tan\sigma_y-p_x}{q_x-s\,q_z\tan\sigma_y};
+$$
+- $\eta_x$ 邊界（錐面 $f_y^2=\tan^2\sigma_x(f_x^2+f_z^2)$）：$at^2+2bt+c=0$ 的最小正根，
+$$
+a=q_x^2+q_z^2-\frac{q_y^2}{\tan^2\sigma_x},\quad
+b=p_xq_x+p_zq_z-\frac{p_yq_y}{\tan^2\sigma_x},\quad
+c=p_x^2+p_z^2-\frac{p_y^2}{\tan^2\sigma_x};
+$$
+- 推力邊界（球面 $\|\mathbf f\|=T_{\mathrm{bd}}$）：
+$$
+t_T=\frac{-\mathbf p^\top\mathbf q+\sqrt{(\mathbf p^\top\mathbf q)^2-\|\mathbf q\|^2\big(\|\mathbf p\|^2-T_{\mathrm{bd}}^2\big)}}{\|\mathbf q\|^2}.
+$$
+
+| 邊界 | 形狀 | 方程式 | 解法 |
+|---|---|---|---|
+| $\eta_y$ 上下限 | 平面 $f_x=s\,f_z\tan\sigma_y$ | 一次方程 | $t_y$ 直接相除；射線與平面平行時記為 $\infty$ |
+| $\eta_x$ 上下限 | 錐面 $f_y^2=\tan^2\sigma_x(f_x^2+f_z^2)$ | 二次方程 $at^2+2bt+c=0$ | 判別式 $b^2-ac<0$ 記為 $\infty$；$a\approx0$ 時退化為 $t=-c/(2b)$；否則取最小正根 |
+| 推力上下限 | 球面 $\lVert\mathbf f\rVert=T_{\mathrm{bd}}$ | 二次方程 $\lVert\mathbf q\rVert^2t^2+2\,\mathbf p^\top\mathbf q\,t+\lVert\mathbf p\rVert^2-T_{\mathrm{bd}}^2=0$ | 取正根；判別式為負記為 $\infty$ |
+
+**上下限的選擇與越界處理。** 依增量方向的符號決定碰到的是上限還是下限：$\eta_y$ 增量為正取 $s=+1$（$+\sigma_y$），否則 $s=-1$；$\eta_x$ 同理取 $\pm\sigma_x$；推力增加取 $T_{\mathrm{bd}}=T_{\max}$，否則 $T_{\min}$（韌體以 `inverse_transform_on_tangent_plane` 求角度與推力的增量方向）。若起點已越過所選邊界且仍朝外移動，令 $t_i=0$。每顆取 $t_i=\min(t_y,t_x,t_T)$。
+
+**三種步長的對應。**
+
+| 步驟 | 方向 $\mathbf q$ | 檢查集合 $\mathcal A$ | 上限 $\bar t$ | 結果 |
+|---|---|---|---|---|
+| TWA（3.5）第 $k$ 步 | $\mathbf f_c^{(k)}=M_\varepsilon^\dagger\mathbf u_\Delta$ | 未飽和的 $\mathcal N_\varepsilon$ | $1-c$ | $d_k=t^\star$，並移除 $i^\star$；$c\leftarrow c+d_k$ |
+| PTE（3.6）第 $l$ 步 | $\mathbf f_\Delta^{(l)}$ | 未飽和的 $\mathcal N_\varepsilon$ | $1-c-c_\tau$ | $d'_l=t^\star$，並移除 $i^\star$；$c_\tau\leftarrow c_\tau+d'_l$ |
+| NITO（3.7） | $\beta\,\hat{\mathbf n}_{\mathrm{in}}$ | 全部推力器 | $1$ | $k=t^\star$ |
+
+$c$、$c_\tau$ 是步長的累加值，上限 $1-c$、$1-c-c_\tau$ 保證累加後不超過 1；NITO 的 $k$ 不累加，因為內傾項屬於 $\mathcal N(M)$。
+
+**性質。** (i) 閉式、不需迭代：每顆推力器只解一次一元一次或二次方程式，計算量與推力器數成正比。(ii) 沒有線性化誤差：邊界直接以推力向量 $\mathbf f$ 表示，交點是精確值。(iii) $\mathcal U_{f,i}$ 中的 $\eta_x$ 限制（兩錐面之間的帶狀區域）並非凸集合，射線離開後可能再進入，因此取「最小正根」即第一次離開的位置，保證整段 $[0,t^\star]$ 都可行。(iv) 邊界使用全域限制 $\sigma_x,\sigma_y,T_{\min},T_{\max}$；若考慮舵機速率，改用局部可行集（LAFS，實作中未啟用）。
+
+### 3.3 方向保持投影
 **力（投影到 $\tilde{\mathcal U}_f$，垂直優先）：**
 $$
 u_{f,z}\leftarrow\operatorname{sat}_{[NT_{\min},\,NT_{\max}]}(u_{f,z}),
@@ -653,7 +698,7 @@ r=\big\|\mathrm{diag}(a_x,a_y,a_z)^{-1}\mathbf u_{\tau,r}\big\|,\qquad
 $$
 其中 $a_k=a_k(u_{f,d,z})$ 由 (1.7b) 計算。得到分配目標 $\mathbf u_d=[\mathbf u_{f,d};\mathbf u_{\tau,d}]$。
 
-### 3.3 無力矩基準（Torque-free baseline）
+### 3.4 無力矩基準（Torque-free baseline）
 $$
 \mathbf f_i^{(0)}=\frac{\mathbf u_{f,d}}{N},\qquad i=1,\dots,N,
 $$
@@ -666,7 +711,7 @@ $$
 \mathbf u_\Delta=\mathbf u_d-M\mathbf f^{(0)}=\begin{bmatrix}\mathbf 0\\ \mathbf u_{\tau,d}\end{bmatrix}.
 $$
 
-### 3.4 Truncated Wrench Allocation（TWA）
+### 3.5 Truncated Wrench Allocation（TWA）
 令 $\mathcal N_\varepsilon$ 為未飽和推力器集合（初始為全部），$c=0$：
 $$
 \mathbf f_c=M_{\varepsilon}^{\dagger}\,\mathbf u_\Delta\qquad(\text{只對 }\mathcal N_\varepsilon\text{ 的欄}),
@@ -678,12 +723,12 @@ $$
 \mathbf f\leftarrow\mathbf f+d\,\mathbf f_c,\qquad c\leftarrow c+d,\qquad
 \mathcal N_\varepsilon\leftarrow\mathcal N_\varepsilon\setminus\{i^\star\},
 $$
-$i^\star$ 為最先碰到邊界的推力器。當 $c=1$、$\operatorname{rank}(M_\varepsilon)<6$ 或沒有推力器飽和時停止。可行集 $\mathcal U_{f,i}$ 使用全域限制（1.6）；若考慮舵機速率，可改用局部可行集 $|\eta_{j,i}-\eta_{j,i}^-|\le\Delta\sigma_j$（LAFS，實作中未啟用）。每一步都精確產生 $d\,\mathbf u_\Delta$，所以
+$i^\star$ 為最先碰到邊界的推力器；$d$ 與 $i^\star$ 由 3.2 的程序求得（$\mathbf q=\mathbf f_c$、$\mathcal A=\mathcal N_\varepsilon$、$\bar t=1-c$）。當 $c=1$、$\operatorname{rank}(M_\varepsilon)<6$ 或沒有推力器飽和時停止。可行集 $\mathcal U_{f,i}$ 使用全域限制（1.6）；若考慮舵機速率，可改用局部可行集 $|\eta_{j,i}-\eta_{j,i}^-|\le\Delta\sigma_j$（LAFS，實作中未啟用）。每一步都精確產生 $d\,\mathbf u_\Delta$，所以
 $$
 M\mathbf f=M\mathbf f^{(0)}+c\,\mathbf u_\Delta=\begin{bmatrix}\mathbf u_{f,d}\\ c\,\mathbf u_{\tau,d}\end{bmatrix},\qquad c\in[0,1].
 $$
 
-### 3.5 Post Torque Enhancement（PTE）
+### 3.6 Post Torque Enhancement（PTE）
 TWA 停在 $c<1$ 時，在**力的零空間**中繼續分配剩下的力矩，令 $c_\tau=0$、$\mathcal N_\varepsilon$ 重設為全部：
 $$
 N_{f,\varepsilon}=\mathcal N\big(M_{f,\varepsilon}\big),\qquad
@@ -696,13 +741,13 @@ $$
 d=\max\Big\{d\in[0,\ 1-c-c_\tau]:\ \mathbf f_i+d\,\mathbf f_{\Delta,i}\in\mathcal U_{f,i}\Big\},\qquad
 \mathbf f\leftarrow\mathbf f+d\,\mathbf f_\Delta,\qquad c_\tau\leftarrow c_\tau+d ,
 $$
-並移除飽和的推力器，直到 $c+c_\tau=1$ 或 $\operatorname{rank}(M_{\tau\varepsilon})<3$。因為 $M_f\mathbf f_\Delta=\mathbf 0$，力不受影響：
+其中 $d$ 同樣由 3.2 的程序求得（$\mathbf q=\mathbf f_\Delta$、$\bar t=1-c-c_\tau$），並移除飽和的推力器，直到 $c+c_\tau=1$ 或 $\operatorname{rank}(M_{\tau\varepsilon})<3$。因為 $M_f\mathbf f_\Delta=\mathbf 0$，力不受影響：
 $$
 M\mathbf f=\begin{bmatrix}\mathbf u_{f,d}\\ (c+c_\tau)\,\mathbf u_{\tau,d}\end{bmatrix},\qquad c+c_\tau\in[0,1].
 $$
 **性質：** 力精確等於投影後的 $\mathbf u_{f,d}$；力矩方向永遠與 $\mathbf u_{\tau,d}$ 相同，只有大小被縮放。
 
-### 3.6 Null-space Inward-Tilt Optimization
+### 3.7 Null-space Inward-Tilt Optimization
 在不改變力旋量的前提下，沿 3.1 的徑向零空間模態把推力器往機體中心傾斜。
 
 **單位內傾模態。** 由 3.1，
@@ -729,42 +774,13 @@ $$
 k=\min\Big(\max\big\{d\ge0:\ \mathbf f_i+d\,\beta\,\hat{\mathbf n}_{\mathrm{in},i}\in\mathcal U_{f,i},\ \forall i\big\},\ 1\Big),\qquad
 \mathbf f\leftarrow\mathbf f+k\,\beta\,\hat{\mathbf n}_{\mathrm{in}}.
 $$
-因為 $M\hat{\mathbf n}_{\mathrm{in}}=\mathbf 0$ 精確成立，$M(k\beta\hat{\mathbf n}_{\mathrm{in}})=\mathbf 0$，此步驟不改變 3.5 的結果 $M\mathbf f$，也不需要正則化或容差檢查。
+因為 $M\hat{\mathbf n}_{\mathrm{in}}=\mathbf 0$ 精確成立，$M(k\beta\hat{\mathbf n}_{\mathrm{in}})=\mathbf 0$，此步驟不改變 3.6 的結果 $M\mathbf f$，也不需要正則化或容差檢查。
 
 **$\beta$ 的意義（目標內傾量，單位 N）。** $\hat{\mathbf n}_{\mathrm{in}}$ 每個區塊是指向中心的水平單位向量，所以 $\beta$ 就是每顆推力器要加上的內傾水平力。第一項 $\tfrac{F_z}{4}\tan\gamma$ 是目標值：以平均垂直推力計，水平分量為 $\tfrac{F_z}{4}\tan\gamma$ 時推力與機體 $z$ 軸夾 $\gamma$。第二項扣除 $\mathbf f$ 已有的平均內傾分量，使此步驟是把內傾量「設定」為目標，而非每週期累加；$M^\dagger$ 所得的部分與零空間正交，此項為零，只有 PTE 或飽和留下內傾成分時才不為零。例：懸停 $T=mg/4=4.316$ N、$\gamma=15^\circ$ 時 $\beta=T\tan15^\circ\approx1.16$ N；正方形機架下每軸各 $1.16/\sqrt2\approx0.82$ N。
 
 **$k$ 的意義（可行縮放，$0\le k\le1$）。** $k$ 是沿 $\beta\hat{\mathbf n}_{\mathrm{in}}$ 最多能走的比例，使四顆推力器仍在 $\mathcal U_{f,i}$ 內（萬向架角度、推力不越界）。$k=1$ 表示完全達到目標傾角；$0<k<1$ 表示只達成一部分（例如機體 roll 25° 懸停時部分舵機已接近上限）；$k=0$ 表示沒有空間，此步不執行。因內傾項屬於 $\mathcal N(M)$，任何 $k$ 都不改變力旋量，$k$ 只確保不因內傾而越界。
 
-**$k$ 的計算（射線與邊界的解析交點）。** 對每顆推力器，令起點 $\mathbf p=\mathbf f_i$、方向 $\mathbf q=\beta\,\hat{\mathbf n}_{\mathrm{in},i}$，沿射線 $\mathbf p+t\mathbf q$ 求它最先碰到 $\mathcal U_{f,i}$（1.6）三個邊界的 $t$：
-- $\eta_y$ 邊界（平面 $f_x=s\,f_z\tan\sigma_y$，$s=\pm1$ 依 $\eta_y$ 增量方向取）：
-$$
-t_y=\frac{s\,p_z\tan\sigma_y-p_x}{q_x-s\,q_z\tan\sigma_y};
-$$
-- $\eta_x$ 邊界（錐面 $f_y^2=\tan^2\sigma_x\,(f_x^2+f_z^2)$）：$a t^2+2bt+c=0$ 的最小正根，
-$$
-a=q_x^2+q_z^2-\frac{q_y^2}{\tan^2\sigma_x},\quad
-b=p_xq_x+p_zq_z-\frac{p_yq_y}{\tan^2\sigma_x},\quad
-c=p_x^2+p_z^2-\frac{p_y^2}{\tan^2\sigma_x};
-$$
-- 推力邊界（球面 $\|\mathbf f\|=T_{\max}$ 或 $T_{\min}$）：
-$$
-t_T=\frac{-\mathbf p^\top\mathbf q+\sqrt{(\mathbf p^\top\mathbf q)^2-\|\mathbf q\|^2\big(\|\mathbf p\|^2-T_{\mathrm{bd}}^2\big)}}{\|\mathbf q\|^2}.
-$$
-三個邊界的整理：
-
-| 邊界 | 形狀 | 方程式 | 解法 |
-|---|---|---|---|
-| $\eta_y$ 上下限 | 平面 $f_x=s\,f_z\tan\sigma_y$ | 一次方程 | $t_y$ 直接相除；分母為零（射線與平面平行）記為 $\infty$ |
-| $\eta_x$ 上下限 | 錐面 $f_y^2=\tan^2\sigma_x(f_x^2+f_z^2)$ | 二次方程 $at^2+2bt+c=0$ | 判別式 $b^2-ac<0$ 記為 $\infty$；$a\approx0$ 時退化為一次方程 $t=-c/(2b)$；否則取最小正根 |
-| 推力上下限 | 球面 $\lVert\mathbf f\rVert=T_{\mathrm{bd}}$ | 二次方程 $\lVert\mathbf q\rVert^2t^2+2\,\mathbf p^\top\mathbf q\,t+\lVert\mathbf p\rVert^2-T_{\mathrm{bd}}^2=0$ | 取正根；判別式為負記為 $\infty$ |
-
-上下限的選擇：依增量方向的符號決定碰到的是上限還是下限，例如 $\eta_y$ 增量為正取 $s=+1$（$+\sigma_y$），否則取 $s=-1$；推力增量為正取 $T_{\mathrm{bd}}=T_{\max}$，否則取 $T_{\min}$。若起點已越過所選邊界且仍朝外移動，直接令 $t_i=0$。
-
-取每顆的最小正交點 $t_i=\min(t_y,t_x,t_T)$（無交點記為 $\infty$），再
-$$
-k=\min\Big(1,\ \min_i t_i\Big),
-$$
-若某推力器已在邊界上且方向朝外，則 $k=0$。此程序與 TWA 的步長 $d$、PTE 的步長 $d'$ 相同（韌體 `calc_saturated_agent_id`），只需逐顆解一次一元一次或二次方程式，不需迭代；邊界取全域限制 $\sigma_x,\sigma_y,T_{\min},T_{\max}$，若考慮舵機速率則改用局部可行集（LAFS，實作中未啟用）。
+**$k$ 的計算。** 以 3.2 的程序求得：$\mathbf q=\beta\,\hat{\mathbf n}_{\mathrm{in}}$、檢查全部推力器、上限 $\bar t=1$，即 $k=\min\big(1,\min_i t_i\big)$。
 
 **性質。**
 - 懸停（$f_{z,i}=T=mg/4$）：$\beta=T\tan\gamma$，四顆的傾角都恰為 $\gamma$，$f_{z,i}$ 不變，$\|\mathbf f_i\|=T/\cos\gamma$（$\gamma=15^\circ$ 時多 3.5%，$20^\circ$ 時多 6.4%）。
@@ -772,7 +788,7 @@ $$
 - 萬向架角度：徑向方向與 $x$ 軸夾 $\arctan(l_y/l_x)$；本機 $l_x=l_y=0.16$ m 為 $45^\circ$，兩軸角度接近，懸停 $\gamma=15^\circ$ 時 $|\eta_x|\approx10.5^\circ$、$|\eta_y|\approx10.7^\circ$。
 - 外傾取 $\gamma<0$，所有結果對稱。
 
-### 3.7 推力向量轉成推力與萬向架角度
+### 3.8 推力向量轉成推力與萬向架角度
 $$
 T_i=\|\mathbf f_i\|,\qquad
 \eta_{x,i}=\arcsin\!\Big(-\frac{f_{y,i}}{T_i}\Big),\qquad
@@ -784,16 +800,16 @@ u_{m,i}=\frac{T_i-T_0}{c_l},\qquad
 u_{s,ij}=\frac{2\,g_{ij}\,\eta_{j,i}}{\eta^{\max}_{ij}-\eta^{\min}_{ij}},\quad j\in\{x,y\}.
 $$
 
-### 3.8 分配結果的整合
-**一般形式。** 3.2–3.6 依序產生的各項直接相加：
+### 3.9 分配結果的整合
+**一般形式。** 3.3–3.7 依序產生的各項直接相加：
 $$
-\boxed{\ \mathbf f=\underbrace{\mathbf f^{(0)}}_{\text{3.3 力的基準}}
-+\underbrace{\sum_{k}d_k\,\mathbf f_c^{(k)}}_{\text{3.4 TWA}}
-+\underbrace{\sum_{l}d'_l\,\mathbf f_\Delta^{(l)}}_{\text{3.5 PTE}}
-+\underbrace{k\,\beta\,\hat{\mathbf n}_{\mathrm{in}}}_{\text{3.6 NITO}}\ }
+\boxed{\ \mathbf f=\underbrace{\mathbf f^{(0)}}_{\text{3.4 力的基準}}
++\underbrace{\sum_{k}d_k\,\mathbf f_c^{(k)}}_{\text{3.5 TWA}}
++\underbrace{\sum_{l}d'_l\,\mathbf f_\Delta^{(l)}}_{\text{3.6 PTE}}
++\underbrace{k\,\beta\,\hat{\mathbf n}_{\mathrm{in}}}_{\text{3.7 NITO}}\ }
 $$
 其中：
-- $\mathbf u_d=[\mathbf u_{f,d};\mathbf u_{\tau,d}]$ 為 3.2 投影後的目標力旋量；
+- $\mathbf u_d=[\mathbf u_{f,d};\mathbf u_{\tau,d}]$ 為 3.3 投影後的目標力旋量；
 - $\mathbf f_i^{(0)}=\mathbf u_{f,d}/N$，力已精確達成且不產生力矩；
 - $\mathbf f_c^{(k)}=M_\varepsilon^\dagger[\mathbf 0;\mathbf u_{\tau,d}]$ 為 TWA 第 $k$ 步的方向（$\mathcal N_\varepsilon$ 為當時未飽和的推力器），$d_k$ 取到某顆推力器碰到 $\mathcal U_{f,i}$ 邊界為止；
 - $\mathbf f_\Delta^{(l)}=N_{f,\varepsilon}(M_\tau N_{f,\varepsilon})^\dagger(\mathbf u_{\tau,d}-M_\tau\mathbf f)$ 為 PTE 第 $l$ 步的方向，只在剩餘推力器的力零空間中補力矩；
@@ -841,6 +857,6 @@ M\mathbf f=\begin{bmatrix}\mathbf u_{f,d}\\ (c+c_\tau)\,\mathbf u_{\tau,d}\end{b
 $$
 若補得回來（$c+c_\tau=1$），力旋量仍等於 $\mathbf u_d$，只是推力分配與 $M^\dagger\mathbf u_d$ 不同（飽和的推力器停在邊界）；若補不回來（$c+c_\tau<1$），力仍精確，力矩方向不變、只縮放。一旦有推力器被移除，$M_\varepsilon^\dagger$ 與 $N_{f,\varepsilon}$ 只以剩餘推力器計算，修正項不再是 $\mathbf m$ 模態的組合。上述關係正是 Proposition 1 與 Lemma 1 所用的性質。
 
-**兩種層級的飽和。** (i) 力旋量層級（3.2 投影）：要求的 $\mathbf u$ 超出可達空間時先縮為 $\mathbf u_d$，公式形式不變，只是以 $\mathbf u_d$ 取代 $\mathbf u$。(ii) 推力器層級（TWA、PTE）：$\mathbf u_d$ 在可達空間內，但 $M^\dagger\mathbf u_d$ 會使個別推力器越界，這時才出現上述修正項。
+**兩種層級的飽和。** (i) 力旋量層級（3.3 投影）：要求的 $\mathbf u$ 超出可達空間時先縮為 $\mathbf u_d$，公式形式不變，只是以 $\mathbf u_d$ 取代 $\mathbf u$。(ii) 推力器層級（TWA、PTE）：$\mathbf u_d$ 在可達空間內，但 $M^\dagger\mathbf u_d$ 會使個別推力器越界，這時才出現上述修正項。
 
-最後由 3.7 將每個 $\mathbf f_i$ 轉為推力 $T_i$ 與萬向架角度 $\eta_{x,i},\eta_{y,i}$。
+最後由 3.8 將每個 $\mathbf f_i$ 轉為推力 $T_i$ 與萬向架角度 $\eta_{x,i},\eta_{y,i}$。

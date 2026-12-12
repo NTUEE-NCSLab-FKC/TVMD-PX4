@@ -549,7 +549,7 @@ Corollary~\ref{cor:cases} & as above & (a) yield with $\sigma_Y<\sigma_s$: conve
 
 %==========================================================================
 \section{Control allocation}\label{sec:ca}
-Let $\uu_r=[\uu_{f,r};\uu_{\tau,r}]=[\F_B;\tauv_B]$ be the commanded wrench (the thruster model is always the PX4 form \eqref{eq:thruster}), $M=[M_f;M_\tau]$ with $M_f=[R_z(\psi_1)\ \cdots\ R_z(\psi_N)]$ and $M_\tau=[\hatx{\rr_1}R_z(\psi_1)\ \cdots\ \hatx{\rr_N}R_z(\psi_N)]$. The pseudo-inverse and null space of $M$ are given first (Section~\ref{sec:nullspace}); the allocation then consists of five steps: direction-preserving projection, torque-free baseline, truncated wrench allocation (TWA), post torque enhancement (PTE), and null-space inward-tilt optimization.
+Let $\uu_r=[\uu_{f,r};\uu_{\tau,r}]=[\F_B;\tauv_B]$ be the commanded wrench (the thruster model is always the PX4 form \eqref{eq:thruster}), $M=[M_f;M_\tau]$ with $M_f=[R_z(\psi_1)\ \cdots\ R_z(\psi_N)]$ and $M_\tau=[\hatx{\rr_1}R_z(\psi_1)\ \cdots\ \hatx{\rr_N}R_z(\psi_N)]$. The pseudo-inverse and null space of $M$ are given first (Section~\ref{sec:nullspace}), followed by the step computation shared by all steps (Section~\ref{sec:raycast}); the allocation then consists of five steps: direction-preserving projection, torque-free baseline, truncated wrench allocation (TWA), post torque enhancement (PTE), and null-space inward-tilt optimization.
 
 \subsection{Pseudo-inverse and null space of $M$}\label{sec:nullspace}
 For the present vehicle, $\psi_i=0$, $\rr_i=(\pm l_x,\pm l_y,0)$ and $\sum_i\rr_i=\mathbf 0$, so the force--torque cross terms cancel and $MM^\top$ is diagonal:
@@ -704,6 +704,65 @@ $\mathcal N(M)=\operatorname{span}\{\mathbf n_1,\dots,\mathbf n_6\}$ & 6 & no & 
 \end{table}
 Consequently, the torque-free baseline (Section~\ref{sec:baseline}) uses only the $\mathbf t$ modes; PTE (Section~\ref{sec:pte}) uses only the $\mathbf m$ modes when all thrusters are active, since its minimum-norm solution excludes any $N_M$ component and equals $\f_\Delta=M^\dagger[\mathbf 0;\Delta\tauv]$, and it uses the force null space of the remaining thrusters once saturated ones are removed; and the inward-tilt step (Section~\ref{sec:nito}) uses only $\hat{\mathbf n}_{\mathrm{in}}\in\mathcal N(M)$. The three steps act on mutually orthogonal subspaces and do not interfere.
 
+\subsection{Step computation: ray--boundary intersection}\label{sec:raycast}
+The TWA step $d$, the PTE step $d'$ and the NITO scaling $k$ solve the same problem: how far the allocation $\f$ can move along a direction $\mathbf q\in\mathbb R^{12}$ before any thruster leaves its admissible set $\mathcal U_{f,i}$ (Section~1.6). All three use one routine (\texttt{calc\_saturated\_agent\_id} in the firmware):
+\begin{equation}
+(t^\star,i^\star)=\mathrm{RayStep}(\f,\mathbf q,\mathcal A,\bar t),\qquad
+t^\star=\min\Big(\bar t,\ \min_{i\in\mathcal A}t_i\Big),\qquad i^\star=\arg\min_{i\in\mathcal A}t_i ,
+\end{equation}
+where $\mathcal A$ is the set of thrusters to check, $\bar t$ the step bound, and $t_i$ the smallest $t>0$ at which the ray $\mathbf p+t\mathbf q_i$ ($\mathbf p=\f_i$) of thruster $i$ meets a boundary.
+
+\paragraph{The three boundaries of one thruster.} From the PX4 thruster model, $\eta_y=\atantwo(f_x,f_z)$ depends only on $f_x/f_z$, so a constant $\eta_y$ is a plane containing the $y$ axis (a meridian with the $y$ axis as pole); $\eta_x=\arcsin(-f_y/\|\f\|)$ is the angle to the $xz$ plane, so a constant $\eta_x$ is a circular cone about the $y$ axis (a parallel); the thrust magnitude gives a sphere.
+\begin{itemize}
+\item $\eta_y$ boundary, plane $f_x=s\,f_z\tan\sigma_y$:
+\begin{equation}
+t_y=\frac{s\,p_z\tan\sigma_y-p_x}{q_x-s\,q_z\tan\sigma_y};
+\end{equation}
+\item $\eta_x$ boundary, cone $f_y^2=\tan^2\sigma_x(f_x^2+f_z^2)$: the smallest positive root of $at^2+2bt+c=0$ with
+\begin{equation}
+a=q_x^2+q_z^2-\frac{q_y^2}{\tan^2\sigma_x},\quad
+b=p_xq_x+p_zq_z-\frac{p_yq_y}{\tan^2\sigma_x},\quad
+c=p_x^2+p_z^2-\frac{p_y^2}{\tan^2\sigma_x};
+\end{equation}
+\item thrust boundary, sphere $\|\f\|=T_{\mathrm{bd}}$:
+\begin{equation}
+t_T=\frac{-\mathbf p^\top\mathbf q+\sqrt{(\mathbf p^\top\mathbf q)^2-\|\mathbf q\|^2\big(\|\mathbf p\|^2-T_{\mathrm{bd}}^2\big)}}{\|\mathbf q\|^2}.
+\end{equation}
+\end{itemize}
+\begin{table}[ht]
+\centering
+\caption{Ray--boundary intersection for one thruster, $\mathbf p+t\mathbf q$.}\label{tab:raycast}
+\begin{tabular}{@{}p{2.2cm}p{3.6cm}p{3.0cm}p{5.2cm}@{}}
+\toprule
+Boundary & Shape & Equation & Solution\\
+\midrule
+$\eta_y$ limits & plane $f_x=s\,f_z\tan\sigma_y$ & linear & $t_y$ by division; $\infty$ if the ray is parallel to the plane\\
+$\eta_x$ limits & cone $f_y^2=\tan^2\sigma_x(f_x^2+f_z^2)$ & quadratic $at^2+2bt+c=0$ & $\infty$ if $b^2-ac<0$; $t=-c/(2b)$ if $a\approx0$; otherwise the smallest positive root\\
+thrust limits & sphere $\|\f\|=T_{\mathrm{bd}}$ & quadratic $\|\mathbf q\|^2t^2+2\mathbf p^\top\mathbf q\,t+\|\mathbf p\|^2-T_{\mathrm{bd}}^2=0$ & positive root; $\infty$ if the discriminant is negative\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Limit selection and violations.} The upper or lower limit is chosen by the sign of the increment: $s=+1$ ($+\sigma_y$) for a positive $\eta_y$ increment and $s=-1$ otherwise, likewise $\pm\sigma_x$ for $\eta_x$, and $T_{\mathrm{bd}}=T_{\max}$ when the thrust increases and $T_{\min}$ otherwise (the firmware obtains these directions with \texttt{inverse\_transform\_on\_tangent\_plane}). If the starting point is already beyond the selected boundary and keeps moving outward, $t_i=0$. Each thruster takes $t_i=\min(t_y,t_x,t_T)$.
+
+\paragraph{Use in the allocation steps.} Table~\ref{tab:raystep} lists the three uses. The quantities $c$ and $c_\tau$ accumulate the step sizes, and the bounds $1-c$ and $1-c-c_\tau$ keep their sums at most one; the NITO scaling $k$ is not accumulated because the inward term lies in $\mathcal N(M)$.
+\begin{table}[ht]
+\centering
+\caption{The three uses of $\mathrm{RayStep}$.}\label{tab:raystep}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Step & Direction $\mathbf q$ & Checked set $\mathcal A$ & Bound $\bar t$\\
+\midrule
+TWA step $k$ (Section~\ref{sec:twa}) & $\f_c^{(k)}=M_\varepsilon^\dagger\uu_\Delta$ & unsaturated $\mathcal N_\varepsilon$ & $1-c$\\
+PTE step $l$ (Section~\ref{sec:pte}) & $\f_\Delta^{(l)}$ & unsaturated $\mathcal N_\varepsilon$ & $1-c-c_\tau$\\
+NITO (Section~\ref{sec:nito}) & $\beta\,\hat{\mathbf n}_{\mathrm{in}}$ & all thrusters & $1$\\
+\bottomrule
+\end{tabular}
+\end{table}
+For TWA and PTE, $d_k=t^\star$ (or $d'_l=t^\star$) and thruster $i^\star$ is removed from $\mathcal N_\varepsilon$; for NITO, $k=t^\star$.
+
+\paragraph{Properties.} (i) Closed form without iteration: one linear or quadratic equation per thruster, so the cost is linear in the number of thrusters. (ii) No linearization error: the boundaries are expressed directly in the thrust vector and the intersections are exact. (iii) The $\eta_x$ constraint (the band between two cones) is not convex, so a ray that leaves $\mathcal U_{f,i}$ may re-enter it; taking the smallest positive root, i.e.\ the first exit, guarantees that the whole segment $[0,t^\star]$ is admissible. (iv) The global limits $\sigma_x,\sigma_y,T_{\min},T_{\max}$ are used; with servo-rate limits the local admissible set (LAFS, disabled in the implementation) would be used instead.
+
 \subsection{Direction-preserving projection}\label{sec:proj}
 \paragraph{Force} (onto $\tilde{\mathcal U}_f$, vertical first):
 \begin{equation}
@@ -732,7 +791,7 @@ Since $\uu_{f,d}\in\tilde{\mathcal U}_f$, the equal split lies in $\mathcal U_{f
 \uu_\Delta=\uu_d-M\f^{(0)}=\begin{bmatrix}\mathbf 0\\ \uu_{\tau,d}\end{bmatrix}.
 \end{equation}
 
-\subsection{Truncated wrench allocation (TWA)}
+\subsection{Truncated wrench allocation (TWA)}\label{sec:twa}
 Let $\mathcal N_\varepsilon$ be the set of unsaturated thrusters (initially all) and $c=0$. Repeat
 \begin{equation}
 \f_c=M_\varepsilon^\dagger\uu_\Delta,\qquad
@@ -741,7 +800,7 @@ d=\max\big\{d\in[0,1-c]:\ \f_i+d\f_{c,i}\in\mathcal U_{f,i},\ \forall i\in\mathc
 \begin{equation}
 \f\leftarrow\f+d\f_c,\qquad c\leftarrow c+d,\qquad \mathcal N_\varepsilon\leftarrow\mathcal N_\varepsilon\setminus\{i^\star\},
 \end{equation}
-where $M_\varepsilon$ keeps the columns of $\mathcal N_\varepsilon$ and $i^\star$ is the first thruster to reach its boundary; stop when $c=1$, $\rank(M_\varepsilon)<6$, or no thruster saturates. The admissible set uses the global limits \eqref{eq:Ufi}; a local admissible set based on servo rate, $|\eta_{j,i}-\eta_{j,i}^-|\le\Delta\sigma_j$, could be used instead but is not enabled. Each step realizes $d\,\uu_\Delta$ exactly, hence
+where $M_\varepsilon$ keeps the columns of $\mathcal N_\varepsilon$ and $i^\star$ is the first thruster to reach its boundary ($d$ and $i^\star$ are given by Section~\ref{sec:raycast} with $\mathbf q=\f_c$, $\mathcal A=\mathcal N_\varepsilon$, $\bar t=1-c$); stop when $c=1$, $\rank(M_\varepsilon)<6$, or no thruster saturates. The admissible set uses the global limits \eqref{eq:Ufi}; a local admissible set based on servo rate, $|\eta_{j,i}-\eta_{j,i}^-|\le\Delta\sigma_j$, could be used instead but is not enabled. Each step realizes $d\,\uu_\Delta$ exactly, hence
 \begin{equation}
 M\f=M\f^{(0)}+c\,\uu_\Delta=\begin{bmatrix}\uu_{f,d}\\ c\,\uu_{\tau,d}\end{bmatrix},\qquad c\in[0,1].
 \end{equation}
@@ -756,7 +815,7 @@ N_{f,\varepsilon}=\mathcal N(M_{f,\varepsilon}),\qquad
 d=\max\big\{d\in[0,1-c-c_\tau]:\ \f_i+d\f_{\Delta,i}\in\mathcal U_{f,i}\big\},\qquad
 \f\leftarrow\f+d\f_\Delta,\qquad c_\tau\leftarrow c_\tau+d,
 \end{equation}
-removing saturated thrusters, until $c+c_\tau=1$ or $\rank(M_{\tau,\varepsilon}N_{f,\varepsilon})<3$. Since $M_f\f_\Delta=\mathbf 0$, the force is unaffected:
+with $d$ again given by Section~\ref{sec:raycast} ($\mathbf q=\f_\Delta$, $\bar t=1-c-c_\tau$), removing saturated thrusters, until $c+c_\tau=1$ or $\rank(M_{\tau,\varepsilon}N_{f,\varepsilon})<3$. Since $M_f\f_\Delta=\mathbf 0$, the force is unaffected:
 \begin{equation}
 M\f=\begin{bmatrix}\uu_{f,d}\\ (c+c_\tau)\,\uu_{\tau,d}\end{bmatrix},\qquad c+c_\tau\in[0,1].
 \end{equation}
@@ -795,44 +854,7 @@ Since $M\hat{\mathbf n}_{\mathrm{in}}=\mathbf 0$ holds exactly, $M(k\beta\hat{\m
 
 \paragraph{Meaning of $k$ (feasibility scaling, $0\le k\le1$).} $k$ is the largest fraction of $\beta\hat{\mathbf n}_{\mathrm{in}}$ that keeps all thrusters in $\mathcal U_{f,i}$ (gimbal-angle and thrust limits). $k=1$ realizes the target tilt; $0<k<1$ realizes it only partly (e.g.\ when hovering at $25^\circ$ roll with some servos near their limits); $k=0$ means there is no room and the step is skipped. Because the inward term lies in $\mathcal N(M)$, no value of $k$ changes the wrench; $k$ only prevents the tilt from violating the limits.
 
-\paragraph{Computation of $k$ (analytic ray--boundary intersection).} For each thruster let $\mathbf p=\f_i$ and $\mathbf q=\beta\,\hat{\mathbf n}_{\mathrm{in},i}$, and find the smallest $t>0$ at which the ray $\mathbf p+t\mathbf q$ meets one of the three boundaries of $\mathcal U_{f,i}$ (Section~1.6):
-\begin{itemize}
-\item the $\eta_y$ boundary, the plane $f_x=s\,f_z\tan\sigma_y$ with $s=\pm1$ chosen by the direction of the $\eta_y$ increment:
-\begin{equation}
-t_y=\frac{s\,p_z\tan\sigma_y-p_x}{q_x-s\,q_z\tan\sigma_y};
-\end{equation}
-\item the $\eta_x$ boundary, the cone $f_y^2=\tan^2\sigma_x\,(f_x^2+f_z^2)$: the smallest positive root of $at^2+2bt+c=0$ with
-\begin{equation}
-a=q_x^2+q_z^2-\frac{q_y^2}{\tan^2\sigma_x},\quad
-b=p_xq_x+p_zq_z-\frac{p_yq_y}{\tan^2\sigma_x},\quad
-c=p_x^2+p_z^2-\frac{p_y^2}{\tan^2\sigma_x};
-\end{equation}
-\item the thrust boundary, the sphere $\|\f\|=T_{\max}$ or $T_{\min}$:
-\begin{equation}
-t_T=\frac{-\mathbf p^\top\mathbf q+\sqrt{(\mathbf p^\top\mathbf q)^2-\|\mathbf q\|^2\big(\|\mathbf p\|^2-T_{\mathrm{bd}}^2\big)}}{\|\mathbf q\|^2}.
-\end{equation}
-\end{itemize}
-Table~\ref{tab:raycast} summarizes the three boundaries.
-\begin{table}[ht]
-\centering
-\caption{Ray--boundary intersection for one thruster, $\mathbf p+t\mathbf q$.}\label{tab:raycast}
-\begin{tabular}{@{}p{2.2cm}p{3.6cm}p{3.0cm}p{5.2cm}@{}}
-\toprule
-Boundary & Shape & Equation & Solution\\
-\midrule
-$\eta_y$ limits & plane $f_x=s\,f_z\tan\sigma_y$ & linear & $t_y$ by division; $\infty$ if the ray is parallel to the plane\\
-$\eta_x$ limits & cone $f_y^2=\tan^2\sigma_x(f_x^2+f_z^2)$ & quadratic $at^2+2bt+c=0$ & $\infty$ if $b^2-ac<0$; $t=-c/(2b)$ if $a\approx0$; otherwise the smallest positive root\\
-thrust limits & sphere $\|\f\|=T_{\mathrm{bd}}$ & quadratic $\|\mathbf q\|^2t^2+2\mathbf p^\top\mathbf q\,t+\|\mathbf p\|^2-T_{\mathrm{bd}}^2=0$ & positive root; $\infty$ if the discriminant is negative\\
-\bottomrule
-\end{tabular}
-\end{table}
-The upper or lower limit is selected by the sign of the increment: $s=+1$ ($+\sigma_y$) if the $\eta_y$ increment is positive and $s=-1$ otherwise, and $T_{\mathrm{bd}}=T_{\max}$ if the thrust increases and $T_{\min}$ otherwise. If the starting point is already beyond the selected boundary and keeps moving outward, $t_i=0$.
-
-With $t_i=\min(t_y,t_x,t_T)$ for each thruster ($\infty$ if no intersection),
-\begin{equation}
-k=\min\Big(1,\ \min_i t_i\Big),
-\end{equation}
-and $k=0$ if some thruster already lies on a boundary and the direction points outward. The same routine gives the TWA step $d$ and the PTE step $d'$ (\texttt{calc\_saturated\_agent\_id} in the firmware); it solves one linear or quadratic equation per thruster and needs no iteration. The global limits $\sigma_x,\sigma_y,T_{\min},T_{\max}$ are used; with servo-rate limits the local feasible set (LAFS, disabled in the implementation) would be used instead.
+\paragraph{Computation of $k$.} $k$ is obtained with the routine of Section~\ref{sec:raycast} with $\mathbf q=\beta\,\hat{\mathbf n}_{\mathrm{in}}$, all thrusters checked and $\bar t=1$, i.e.\ $k=\min\big(1,\min_i t_i\big)$.
 
 \paragraph{Properties.}
 \begin{itemize}
