@@ -731,6 +731,41 @@ k=\min\Big(\max\big\{d\ge0:\ \mathbf f_i+d\,\beta\,\hat{\mathbf n}_{\mathrm{in},
 $$
 因為 $M\hat{\mathbf n}_{\mathrm{in}}=\mathbf 0$ 精確成立，$M(k\beta\hat{\mathbf n}_{\mathrm{in}})=\mathbf 0$，此步驟不改變 3.5 的結果 $M\mathbf f$，也不需要正則化或容差檢查。
 
+**$\beta$ 的意義（目標內傾量，單位 N）。** $\hat{\mathbf n}_{\mathrm{in}}$ 每個區塊是指向中心的水平單位向量，所以 $\beta$ 就是每顆推力器要加上的內傾水平力。第一項 $\tfrac{F_z}{4}\tan\gamma$ 是目標值：以平均垂直推力計，水平分量為 $\tfrac{F_z}{4}\tan\gamma$ 時推力與機體 $z$ 軸夾 $\gamma$。第二項扣除 $\mathbf f$ 已有的平均內傾分量，使此步驟是把內傾量「設定」為目標，而非每週期累加；$M^\dagger$ 所得的部分與零空間正交，此項為零，只有 PTE 或飽和留下內傾成分時才不為零。例：懸停 $T=mg/4=4.316$ N、$\gamma=15^\circ$ 時 $\beta=T\tan15^\circ\approx1.16$ N；正方形機架下每軸各 $1.16/\sqrt2\approx0.82$ N。
+
+**$k$ 的意義（可行縮放，$0\le k\le1$）。** $k$ 是沿 $\beta\hat{\mathbf n}_{\mathrm{in}}$ 最多能走的比例，使四顆推力器仍在 $\mathcal U_{f,i}$ 內（萬向架角度、推力不越界）。$k=1$ 表示完全達到目標傾角；$0<k<1$ 表示只達成一部分（例如機體 roll 25° 懸停時部分舵機已接近上限）；$k=0$ 表示沒有空間，此步不執行。因內傾項屬於 $\mathcal N(M)$，任何 $k$ 都不改變力旋量，$k$ 只確保不因內傾而越界。
+
+**$k$ 的計算（射線與邊界的解析交點）。** 對每顆推力器，令起點 $\mathbf p=\mathbf f_i$、方向 $\mathbf q=\beta\,\hat{\mathbf n}_{\mathrm{in},i}$，沿射線 $\mathbf p+t\mathbf q$ 求它最先碰到 $\mathcal U_{f,i}$（1.6）三個邊界的 $t$：
+- $\eta_y$ 邊界（平面 $f_x=s\,f_z\tan\sigma_y$，$s=\pm1$ 依 $\eta_y$ 增量方向取）：
+$$
+t_y=\frac{s\,p_z\tan\sigma_y-p_x}{q_x-s\,q_z\tan\sigma_y};
+$$
+- $\eta_x$ 邊界（錐面 $f_y^2=\tan^2\sigma_x\,(f_x^2+f_z^2)$）：$a t^2+2bt+c=0$ 的最小正根，
+$$
+a=q_x^2+q_z^2-\frac{q_y^2}{\tan^2\sigma_x},\quad
+b=p_xq_x+p_zq_z-\frac{p_yq_y}{\tan^2\sigma_x},\quad
+c=p_x^2+p_z^2-\frac{p_y^2}{\tan^2\sigma_x};
+$$
+- 推力邊界（球面 $\|\mathbf f\|=T_{\max}$ 或 $T_{\min}$）：
+$$
+t_T=\frac{-\mathbf p^\top\mathbf q+\sqrt{(\mathbf p^\top\mathbf q)^2-\|\mathbf q\|^2\big(\|\mathbf p\|^2-T_{\mathrm{bd}}^2\big)}}{\|\mathbf q\|^2}.
+$$
+三個邊界的整理：
+
+| 邊界 | 形狀 | 方程式 | 解法 |
+|---|---|---|---|
+| $\eta_y$ 上下限 | 平面 $f_x=s\,f_z\tan\sigma_y$ | 一次方程 | $t_y$ 直接相除；分母為零（射線與平面平行）記為 $\infty$ |
+| $\eta_x$ 上下限 | 錐面 $f_y^2=\tan^2\sigma_x(f_x^2+f_z^2)$ | 二次方程 $at^2+2bt+c=0$ | 判別式 $b^2-ac<0$ 記為 $\infty$；$a\approx0$ 時退化為一次方程 $t=-c/(2b)$；否則取最小正根 |
+| 推力上下限 | 球面 $\lVert\mathbf f\rVert=T_{\mathrm{bd}}$ | 二次方程 $\lVert\mathbf q\rVert^2t^2+2\,\mathbf p^\top\mathbf q\,t+\lVert\mathbf p\rVert^2-T_{\mathrm{bd}}^2=0$ | 取正根；判別式為負記為 $\infty$ |
+
+上下限的選擇：依增量方向的符號決定碰到的是上限還是下限，例如 $\eta_y$ 增量為正取 $s=+1$（$+\sigma_y$），否則取 $s=-1$；推力增量為正取 $T_{\mathrm{bd}}=T_{\max}$，否則取 $T_{\min}$。若起點已越過所選邊界且仍朝外移動，直接令 $t_i=0$。
+
+取每顆的最小正交點 $t_i=\min(t_y,t_x,t_T)$（無交點記為 $\infty$），再
+$$
+k=\min\Big(1,\ \min_i t_i\Big),
+$$
+若某推力器已在邊界上且方向朝外，則 $k=0$。此程序與 TWA 的步長 $d$、PTE 的步長 $d'$ 相同（韌體 `calc_saturated_agent_id`），只需逐顆解一次一元一次或二次方程式，不需迭代；邊界取全域限制 $\sigma_x,\sigma_y,T_{\min},T_{\max}$，若考慮舵機速率則改用局部可行集（LAFS，實作中未啟用）。
+
 **性質。**
 - 懸停（$f_{z,i}=T=mg/4$）：$\beta=T\tan\gamma$，四顆的傾角都恰為 $\gamma$，$f_{z,i}$ 不變，$\|\mathbf f_i\|=T/\cos\gamma$（$\gamma=15^\circ$ 時多 3.5%，$20^\circ$ 時多 6.4%）。
 - 一般飛行：$\gamma$ 為「以平均垂直推力計」的徑向傾角，第 $i$ 顆的實際傾角為 $\arctan\big(\langle\mathbf f_{i,xy},\boldsymbol\iota_i\rangle/f_{z,i}\big)$；垂直推力較小的推力器傾得較多。

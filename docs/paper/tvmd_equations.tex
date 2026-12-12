@@ -791,6 +791,49 @@ k=\min\Big(\max\big\{d\ge0:\ \f_i+d\,\beta\,\hat{\mathbf n}_{\mathrm{in},i}\in\m
 \end{equation}
 Since $M\hat{\mathbf n}_{\mathrm{in}}=\mathbf 0$ holds exactly, $M(k\beta\hat{\mathbf n}_{\mathrm{in}})=\mathbf 0$: the step leaves the wrench obtained by PTE unchanged and needs neither regularization nor a tolerance check.
 
+\paragraph{Meaning of $\beta$ (target inward amount, in newtons).} Since each block of $\hat{\mathbf n}_{\mathrm{in}}$ is a horizontal unit vector pointing to the center, $\beta$ is the inward horizontal force added to every thruster. The first term $\tfrac{F_z}{4}\tan\gamma$ is the target: referred to the mean vertical thrust, this horizontal component makes the thrust form the angle $\gamma$ with the body $z$ axis. The second term removes the mean inward component that $\f$ already has, so the step \emph{sets} the inward amount to its target instead of accumulating it over control cycles; it vanishes for the part produced by $M^\dagger$, which is orthogonal to the null space, and is nonzero only when PTE or saturation has left an inward component. For example, at hover with $T=mg/4=4.316$~N and $\gamma=15^\circ$, $\beta=T\tan15^\circ\approx1.16$~N, i.e.\ $1.16/\sqrt2\approx0.82$~N per axis for the square frame.
+
+\paragraph{Meaning of $k$ (feasibility scaling, $0\le k\le1$).} $k$ is the largest fraction of $\beta\hat{\mathbf n}_{\mathrm{in}}$ that keeps all thrusters in $\mathcal U_{f,i}$ (gimbal-angle and thrust limits). $k=1$ realizes the target tilt; $0<k<1$ realizes it only partly (e.g.\ when hovering at $25^\circ$ roll with some servos near their limits); $k=0$ means there is no room and the step is skipped. Because the inward term lies in $\mathcal N(M)$, no value of $k$ changes the wrench; $k$ only prevents the tilt from violating the limits.
+
+\paragraph{Computation of $k$ (analytic ray--boundary intersection).} For each thruster let $\mathbf p=\f_i$ and $\mathbf q=\beta\,\hat{\mathbf n}_{\mathrm{in},i}$, and find the smallest $t>0$ at which the ray $\mathbf p+t\mathbf q$ meets one of the three boundaries of $\mathcal U_{f,i}$ (Section~1.6):
+\begin{itemize}
+\item the $\eta_y$ boundary, the plane $f_x=s\,f_z\tan\sigma_y$ with $s=\pm1$ chosen by the direction of the $\eta_y$ increment:
+\begin{equation}
+t_y=\frac{s\,p_z\tan\sigma_y-p_x}{q_x-s\,q_z\tan\sigma_y};
+\end{equation}
+\item the $\eta_x$ boundary, the cone $f_y^2=\tan^2\sigma_x\,(f_x^2+f_z^2)$: the smallest positive root of $at^2+2bt+c=0$ with
+\begin{equation}
+a=q_x^2+q_z^2-\frac{q_y^2}{\tan^2\sigma_x},\quad
+b=p_xq_x+p_zq_z-\frac{p_yq_y}{\tan^2\sigma_x},\quad
+c=p_x^2+p_z^2-\frac{p_y^2}{\tan^2\sigma_x};
+\end{equation}
+\item the thrust boundary, the sphere $\|\f\|=T_{\max}$ or $T_{\min}$:
+\begin{equation}
+t_T=\frac{-\mathbf p^\top\mathbf q+\sqrt{(\mathbf p^\top\mathbf q)^2-\|\mathbf q\|^2\big(\|\mathbf p\|^2-T_{\mathrm{bd}}^2\big)}}{\|\mathbf q\|^2}.
+\end{equation}
+\end{itemize}
+Table~\ref{tab:raycast} summarizes the three boundaries.
+\begin{table}[ht]
+\centering
+\caption{Ray--boundary intersection for one thruster, $\mathbf p+t\mathbf q$.}\label{tab:raycast}
+\begin{tabular}{@{}p{2.2cm}p{3.6cm}p{3.0cm}p{5.2cm}@{}}
+\toprule
+Boundary & Shape & Equation & Solution\\
+\midrule
+$\eta_y$ limits & plane $f_x=s\,f_z\tan\sigma_y$ & linear & $t_y$ by division; $\infty$ if the ray is parallel to the plane\\
+$\eta_x$ limits & cone $f_y^2=\tan^2\sigma_x(f_x^2+f_z^2)$ & quadratic $at^2+2bt+c=0$ & $\infty$ if $b^2-ac<0$; $t=-c/(2b)$ if $a\approx0$; otherwise the smallest positive root\\
+thrust limits & sphere $\|\f\|=T_{\mathrm{bd}}$ & quadratic $\|\mathbf q\|^2t^2+2\mathbf p^\top\mathbf q\,t+\|\mathbf p\|^2-T_{\mathrm{bd}}^2=0$ & positive root; $\infty$ if the discriminant is negative\\
+\bottomrule
+\end{tabular}
+\end{table}
+The upper or lower limit is selected by the sign of the increment: $s=+1$ ($+\sigma_y$) if the $\eta_y$ increment is positive and $s=-1$ otherwise, and $T_{\mathrm{bd}}=T_{\max}$ if the thrust increases and $T_{\min}$ otherwise. If the starting point is already beyond the selected boundary and keeps moving outward, $t_i=0$.
+
+With $t_i=\min(t_y,t_x,t_T)$ for each thruster ($\infty$ if no intersection),
+\begin{equation}
+k=\min\Big(1,\ \min_i t_i\Big),
+\end{equation}
+and $k=0$ if some thruster already lies on a boundary and the direction points outward. The same routine gives the TWA step $d$ and the PTE step $d'$ (\texttt{calc\_saturated\_agent\_id} in the firmware); it solves one linear or quadratic equation per thruster and needs no iteration. The global limits $\sigma_x,\sigma_y,T_{\min},T_{\max}$ are used; with servo-rate limits the local feasible set (LAFS, disabled in the implementation) would be used instead.
+
 \paragraph{Properties.}
 \begin{itemize}
 \item At hover ($f_{z,i}=T=mg/4$), $\beta=T\tan\gamma$: every thruster tilts by exactly $\gamma$, $f_{z,i}$ is unchanged and $\|\f_i\|=T/\cos\gamma$ (3.5\% more thrust at $\gamma=15^\circ$, 6.4\% at $20^\circ$).
