@@ -242,7 +242,11 @@ $$
 $$
 \|\mathbf b_{xy}\|\le\tan\bar\sigma\;b_z ,
 $$
-超出時保持方向、等比例縮放後，再做一次 (b)、(c)。輸出 $\mathbf F_B=F_{\max}\mathbf b$。
+超出時保持方向、等比例縮放後，再做一次 (b)、(c)。輸出
+$$
+\boxed{\ \mathbf F_B=F_{\max}\,\mathrm{Sat}\Big(\frac{1}{F_{\max}}R^\top\mathbf f_d\Big)=F_{\max}\mathbf b\ }
+$$
+其中 $\mathrm{Sat}$ 依序為 (a) 側向方框、(b) 垂直優先、(c) 升力下限、(d) 推力錐。
 
 ### 2.2 姿態控制器
 
@@ -527,6 +531,52 @@ $$
 
 ---
 
+### 2.4 控制輸出 $\mathbf u_r$ 與誤差動態總整理
+**控制器輸出（送往第 3 章的控制分配）：**
+$$
+\boxed{\ \mathbf u_r=\begin{bmatrix}\mathbf u_{f,r}\\\mathbf u_{\tau,r}\end{bmatrix}=\begin{bmatrix}\mathbf F_B\\\boldsymbol\tau_B\end{bmatrix}\ }
+$$
+其中
+$$
+\mathbf f_d=m(\mathbf a_r+g\mathbf e_3+K_p\mathbf e_p+K_v\mathbf e_v),\qquad
+\mathbf F_B=F_{\max}\,\mathrm{Sat}\Big(\tfrac{1}{F_{\max}}R^\top\mathbf f_d\Big)\quad(2.1),
+$$
+$$
+\boldsymbol\tau_B=-k_R\mathbf e_R-k_\omega\mathbf e_\omega+\boldsymbol\omega\times J\boldsymbol\omega-J\big([\boldsymbol\omega]_\times R^\top R_d\boldsymbol\omega_d-R^\top R_d\dot{\boldsymbol\omega}_d\big)\quad(2.2.2),
+$$
+$R_d$ 由 2.2.1 的姿態約束調節器給出；實作為 $\boldsymbol\tau_B^{\mathrm{imp}}=-J(K_R\mathbf e_R+K_\omega\boldsymbol\omega)$。
+
+**分配目標與實際送出的力旋量（第 3 章）：**
+$$
+\boxed{\ \mathbf u_d=\begin{bmatrix}\mathbf u_{f,d}\\\mathbf u_{\tau,d}\end{bmatrix}=\mathrm{Proj}(\mathbf u_r)\ }\quad(3.3),\qquad
+\boxed{\ M\mathbf f=\begin{bmatrix}\mathbf u_{f,d}\\ s\,\mathbf u_{\tau,d}\end{bmatrix},\ \ s=c+c_\tau\in[0,1]\ }\quad(3.9).
+$$
+可行時 $\mathbf u_d=\mathbf u_r$、$s=1$，即 $M\mathbf f=\mathbf u_r$（Proposition 1）。
+
+**誤差動態（一般形式）。** 令 $\mathbf e_p=\mathbf p_r-\mathbf p$、$\mathbf e_v=\mathbf v_r-\mathbf v$，並將飽和、投影、力矩縮放、實作簡化與外力擾動（1.5）全部納入：
+$$
+\boxed{\begin{aligned}
+\dot{\mathbf e}_p&=\mathbf e_v,\qquad
+m\dot{\mathbf e}_v=-m\big(K_p\mathbf e_p+K_v\mathbf e_v\big)-\boldsymbol\gamma-\mathbf f_{\mathrm{ext}},\\
+\dot{\mathbf e}_R&=\tfrac12\big(\operatorname{tr}(R^\top R_d)I-R^\top R_d\big)\mathbf e_\omega,\qquad
+J\dot{\mathbf e}_\omega=-k_R\mathbf e_R-k_\omega\mathbf e_\omega-\boldsymbol\delta_\tau-\boldsymbol\Delta+\boldsymbol\tau_{\mathrm{ext}}
+\end{aligned}}
+$$
+
+| 誤差項 | 定義 | 來源 | 何時為零 |
+|---|---|---|---|
+| $\boldsymbol\gamma$ | $R\,\mathbf u_{f,d}-\mathbf f_d$ | 推力飽和（2.1.3）與力的投影（3.3） | 在 $\Omega$ 內（Lemma 1） |
+| $\boldsymbol\delta_\tau$ | $\boldsymbol\tau_B-s\,\mathbf u_{\tau,d}$ | 力矩投影（3.3）與分配縮放（3.9） | $\boldsymbol\tau_B$ 可達且 $s=1$ |
+| $\boldsymbol\Delta$ | 陀螺項、$\boldsymbol\omega_d$ 前饋與阻尼差 | 實作簡化（Corollary 1） | 使用完整控制律 |
+| $\mathbf f_{\mathrm{ext}},\boldsymbol\tau_{\mathrm{ext}}$ | 外力、外力矩 | 1.5 外力擾動 | 無外力 |
+
+**各結果對應的特例。**
+- 所有誤差項為零：(E1)–(E2)，Theorem 1 的局部指數穩定。
+- 只有 $\boldsymbol\gamma\neq\mathbf 0$：(E3)，Theorem 2 的串聯穩定與 Proposition 2 的飽和收斂。
+- 只有 $\boldsymbol\Delta\neq\mathbf 0$：Corollary 1 的穩健性與一致最終有界。
+- roll 平面、$R=R_d$，把讓步、飄移保護與飽和併入 $h(y)$：(E4)，Proposition 3 與 Corollary 3 的有界性。
+- 有界的 $\mathbf f_{\mathrm{ext}},\boldsymbol\tau_{\mathrm{ext}}$：與 $\boldsymbol\Delta$ 相同，以 Corollary 1 的方式得一致最終有界。
+
 ## 3 Control Allocation
 令 $\mathbf u_r=[\mathbf u_{f,r};\mathbf u_{\tau,r}]=[\mathbf F_B;\boldsymbol\tau_B]$ 為控制器要求的力旋量（推力器模型一律採用 (1.3) 的 PX4 形式），$M=[M_f;M_\tau]$，$M_f=[R_z(\psi_1)\ \cdots\ R_z(\psi_N)]$，$M_\tau=[[\mathbf r_1]_\times R_z(\psi_1)\ \cdots\ [\mathbf r_N]_\times R_z(\psi_N)]$。先在 3.1 給出 $M$ 的擬反矩陣與零空間、3.2 給出各步共用的步長計算，接著分配分為五步：方向保持投影 → 無力矩基準 → TWA → PTE → 零空間內傾最佳化。
 
@@ -704,6 +754,14 @@ $c$、$c_\tau$ 是步長的累加值，上限 $1-c$、$1-c-c_\tau$ 保證累加�
 **性質。** (i) 閉式、不需迭代：每顆推力器只解一次一元一次或二次方程式，計算量與推力器數成正比。(ii) 沒有線性化誤差：邊界直接以推力向量 $\mathbf f$ 表示，交點是精確值。(iii) $\mathcal U_{f,i}$ 中的 $\eta_x$ 限制（兩錐面之間的帶狀區域）並非凸集合，射線離開後可能再進入，因此取「最小正根」即第一次離開的位置，保證整段 $[0,t^\star]$ 都可行。(iv) 邊界使用全域限制 $\sigma_x,\sigma_y,T_{\min},T_{\max}$；若考慮舵機速率，改用局部可行集（LAFS，實作中未啟用）。
 
 ### 3.3 方向保持投影
+**本節輸出（分配目標）：**
+$$
+\boxed{\ \mathbf u_d=\begin{bmatrix}\mathbf u_{f,d}\\\mathbf u_{\tau,d}\end{bmatrix}=\mathrm{Proj}(\mathbf u_r),\qquad
+\mathbf u_{f,d}=\mathrm{Proj}_{\tilde{\mathcal U}_f}(\mathbf u_{f,r}),\qquad
+\mathbf u_{\tau,d}=\mathbf u_{\tau,r}\min\Big(1,\ \frac{s_\tau}{r}\Big)\ }
+$$
+力先保住垂直分量、再把側向縮進橢圓錐、最後限制總推力；力矩方向不變，只沿徑向縮到條件 AMS 內。可行時 $\mathbf u_d=\mathbf u_r$。細節如下。
+
 **力（投影到 $\tilde{\mathcal U}_f$，垂直優先）：**
 $$
 u_{f,z}\leftarrow\operatorname{sat}_{[NT_{\min},\,NT_{\max}]}(u_{f,z}),

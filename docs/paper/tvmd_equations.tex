@@ -252,8 +252,8 @@ where $a_x,a_y$ are the roll/pitch torques available from differential thrust, $
 \ee_p=\p_r-\p,\qquad \ee_v=\sat(\vv_r)-\vv,
 \end{equation}
 \begin{equation}\label{eq:force}
-\f_d=m\big(\mathbf a_r+g\ee_3+K_p\ee_p+K_v\ee_v\big),\qquad
-\f_r=m\big(\mathbf a_r+g\ee_3\big),
+\boxed{\ \f_d=m\big(\mathbf a_r+g\ee_3+K_p\ee_p+K_v\ee_v\big)\ },\qquad
+\boxed{\ \f_r=m\big(\mathbf a_r+g\ee_3\big)\ },
 \end{equation}
 where $\f_r$ is the nominal force (gravity compensation and acceleration feedforward) and $\f_d$ the desired force. Between setpoint updates the reference is extrapolated by a first-order hold, $\p_r\leftarrow\p_r+\vv_r\Delta+\tfrac12\mathbf a_r\Delta^2$, $\vv_r\leftarrow\vv_r+\mathbf a_r\Delta$, $\Delta\le\Delta_{\max}$.
 
@@ -273,7 +273,11 @@ b_z=\frac{\bar f_{d,z}-R_{31}b_x-R_{32}b_y}{R_{33}},\qquad \bar f_{d,z}=\frac{(\
 \item[(c)] Lift floor: while clipped, $b_z\ge\rho_{\min}b_h$ with $b_h=mg/F_{\max}$.
 \item[(d)] Thrust cone: $\|\bb_{xy}\|\le\tan\bar\sigma\,b_z$; if violated, $\bb_{xy}$ is scaled down with its direction kept and (b)--(c) are applied again.
 \end{enumerate}
-The output is $\F_B=F_{\max}\bb$.
+The output is
+\begin{equation}
+\boxed{\ \F_B=F_{\max}\,\mathrm{Sat}\Big(\frac{1}{F_{\max}}R^\top\f_d\Big)=F_{\max}\bb\ },
+\end{equation}
+where $\mathrm{Sat}$ applies, in order, (a) the lateral box, (b) vertical priority, (c) the lift floor, and (d) the thrust cone.
 
 \subsection{Attitude controller}
 
@@ -309,7 +313,7 @@ with $\tau_f=0.3$\,s, $\delta=15^\circ$, recovery rate $\rho$, and tilt cap $\th
 \ee_R=\tfrac12\veemap{R_d^\top R-R^\top R_d},\qquad \ee_\omega=\w-R^\top R_d\w_d,
 \end{equation}
 \begin{equation}\label{eq:torque}
-\tauv_B=-k_R\ee_R-k_\omega\ee_\omega+\w\times J\w-J\big(\hatx{\w}R^\top R_d\w_d-R^\top R_d\dot\w_d\big),
+\boxed{\ \tauv_B=-k_R\ee_R-k_\omega\ee_\omega+\w\times J\w-J\big(\hatx{\w}R^\top R_d\w_d-R^\top R_d\dot\w_d\big)\ },
 \end{equation}
 where $\hatx{\w_d}=R_d^\top\dot R_d$. Since $R_d$ is determined by $R_r$ and $\f_r$, $\w_d$ and $\dot\w_d$ can be obtained analytically from the reference ($R_r$, $\mathbf a_r$, $\dot{\mathbf a}_r$) or by numerical differentiation of $R_d$.
 
@@ -571,6 +575,54 @@ Corollary~\ref{cor:cases} & as above & (a) yield with $\sigma_Y<\sigma_s$: conve
 \end{tabular}
 \end{center}
 
+\subsection{Summary of the control output $\uu_r$ and the error dynamics}\label{sec:ctrlsummary}
+\paragraph{Controller output (sent to the allocation of Section~\ref{sec:ca}).}
+\begin{equation}
+\boxed{\ \uu_r=\begin{bmatrix}\uu_{f,r}\\\uu_{\tau,r}\end{bmatrix}=\begin{bmatrix}\F_B\\\tauv_B\end{bmatrix}\ }
+\end{equation}
+with
+\begin{equation}
+\f_d=m(\mathbf a_r+g\ee_3+K_p\ee_p+K_v\ee_v),\qquad
+\F_B=F_{\max}\,\mathrm{Sat}\Big(\tfrac{1}{F_{\max}}R^\top\f_d\Big),
+\end{equation}
+\begin{equation}
+\tauv_B=-k_R\ee_R-k_\omega\ee_\omega+\w\times J\w-J\big(\hatx{\w}R^\top R_d\w_d-R^\top R_d\dot\w_d\big),
+\end{equation}
+where $R_d$ is given by the attitude constraint regulator; the implementation uses $\tauv_B^{\mathrm{imp}}=-J(K_R\ee_R+K_\omega\w)$.
+
+\paragraph{Allocation target and delivered wrench (Section~\ref{sec:ca}).}
+\begin{equation}
+\boxed{\ \uu_d=\begin{bmatrix}\uu_{f,d}\\\uu_{\tau,d}\end{bmatrix}=\mathrm{Proj}(\uu_r)\ },\qquad
+\boxed{\ M\f=\begin{bmatrix}\uu_{f,d}\\ s\,\uu_{\tau,d}\end{bmatrix},\ \ s=c+c_\tau\in[0,1]\ }.
+\end{equation}
+When the request is attainable, $\uu_d=\uu_r$ and $s=1$, i.e.\ $M\f=\uu_r$ (Proposition~\ref{prop:wrench}).
+
+\paragraph{Error dynamics (general form).} With $\ee_p=\p_r-\p$ and $\ee_v=\vv_r-\vv$, and including saturation, projection, torque scaling, implementation simplifications and external disturbances,
+\begin{equation}\label{eq:errgen}
+\boxed{\begin{aligned}
+\dot\ee_p&=\ee_v,\qquad
+m\dot\ee_v=-m\big(K_p\ee_p+K_v\ee_v\big)-\bm\gamma-\mathbf f_{\mathrm{ext}},\\
+\dot\ee_R&=\tfrac12\big(\tr(R^\top R_d)I-R^\top R_d\big)\ee_\omega,\qquad
+J\dot\ee_\omega=-k_R\ee_R-k_\omega\ee_\omega-\bm\delta_\tau-\bm\Delta+\tauv_{\mathrm{ext}}
+\end{aligned}}
+\end{equation}
+\begin{table}[ht]
+\centering
+\caption{Error terms in \eqref{eq:errgen}.}\label{tab:errterms}
+\begin{tabular}{@{}lp{3.6cm}p{4.2cm}p{3.6cm}@{}}
+\toprule
+Term & Definition & Source & Zero when\\
+\midrule
+$\bm\gamma$ & $R\,\uu_{f,d}-\f_d$ & thrust saturation and force projection & inside $\Omega$ (Lemma~\ref{lem:feasible})\\
+$\bm\delta_\tau$ & $\tauv_B-s\,\uu_{\tau,d}$ & torque projection and allocation scaling & $\tauv_B$ attainable and $s=1$\\
+$\bm\Delta$ & gyroscopic term, $\w_d$ feedforward, damping difference & implementation simplification (Corollary~1) & full control law used\\
+$\mathbf f_{\mathrm{ext}},\tauv_{\mathrm{ext}}$ & external force and torque & disturbances & no external load\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Special cases.} All terms zero: (E1)--(E2) and the local exponential stability of Theorem~1. Only $\bm\gamma\neq\mathbf 0$: (E3), the cascade result of Theorem~2 and the saturated convergence of Proposition~\ref{prop:satpd}. Only $\bm\Delta\neq\mathbf 0$: the robustness and ultimate boundedness of Corollary~1. Roll plane with $R=R_d$, where yielding, drift protection and saturation are lumped into $h(y)$: (E4), Proposition~\ref{prop:bounded} and Corollary~3. Bounded $\mathbf f_{\mathrm{ext}},\tauv_{\mathrm{ext}}$: ultimate boundedness as for $\bm\Delta$ in Corollary~1.
+
 %==========================================================================
 \section{Control allocation}\label{sec:ca}
 Let $\uu_r=[\uu_{f,r};\uu_{\tau,r}]=[\F_B;\tauv_B]$ be the commanded wrench (the thruster model is always the PX4 form \eqref{eq:thruster}), $M=[M_f;M_\tau]$ with $M_f=[R_z(\psi_1)\ \cdots\ R_z(\psi_N)]$ and $M_\tau=[\hatx{\rr_1}R_z(\psi_1)\ \cdots\ \hatx{\rr_N}R_z(\psi_N)]$. The pseudo-inverse and null space of $M$ are given first (Section~\ref{sec:nullspace}), followed by the step computation shared by all steps (Section~\ref{sec:raycast}); the allocation then consists of five steps: direction-preserving projection, torque-free baseline, truncated wrench allocation (TWA), post torque enhancement (PTE), and null-space inward-tilt optimization.
@@ -788,6 +840,14 @@ For TWA and PTE, $d_k=t^\star$ (or $d'_l=t^\star$) and thruster $i^\star$ is rem
 \paragraph{Properties.} (i) Closed form without iteration: one linear or quadratic equation per thruster, so the cost is linear in the number of thrusters. (ii) No linearization error: the boundaries are expressed directly in the thrust vector and the intersections are exact. (iii) The $\eta_x$ constraint (the band between two cones) is not convex, so a ray that leaves $\mathcal U_{f,i}$ may re-enter it; taking the smallest positive root, i.e.\ the first exit, guarantees that the whole segment $[0,t^\star]$ is admissible. (iv) The global limits $\sigma_x,\sigma_y,T_{\min},T_{\max}$ are used; with servo-rate limits the local admissible set (LAFS, disabled in the implementation) would be used instead.
 
 \subsection{Direction-preserving projection}\label{sec:proj}
+\paragraph{Output of this step (allocation target).}
+\begin{equation}
+\boxed{\ \uu_d=\begin{bmatrix}\uu_{f,d}\\\uu_{\tau,d}\end{bmatrix}=\mathrm{Proj}(\uu_r),\qquad
+\uu_{f,d}=\mathrm{Proj}_{\tilde{\mathcal U}_f}(\uu_{f,r}),\qquad
+\uu_{\tau,d}=\uu_{\tau,r}\min\Big(1,\ \frac{s_\tau}{r}\Big)\ }
+\end{equation}
+The force keeps its vertical component first, then its lateral part is scaled into the elliptic cone and the total thrust is limited; the torque keeps its direction and is scaled radially into the conditional AMS. If the request is attainable, $\uu_d=\uu_r$. The details follow.
+
 \paragraph{Force} (onto $\tilde{\mathcal U}_f$, vertical first):
 \begin{equation}
 u_{f,z}\leftarrow\sat_{[NT_{\min},NT_{\max}]}(u_{f,z}),\qquad
