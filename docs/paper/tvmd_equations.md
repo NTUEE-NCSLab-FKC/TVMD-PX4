@@ -1,4 +1,6 @@
-# TVMD 全位姿控制：模型、控制與控制分配
+# TVDF-Quad: A Full-Pose Control Framework for a Fully Actuated Thrust-Vectoring Ducted-Fan Quadrotor Under Actuator Constraints
+
+（TVDF-Quad 全位姿控制：模型、控制與控制分配）
 
 > 慣例：本文採用 z 軸朝上的右手座標系（與座標定義圖一致）。PX4 實作使用 NED / FRD，兩者以 $T=\mathrm{diag}(1,-1,-1)$ 互換，分配器內部的 `coord_trans` 即是此轉換。推力器位置參數 `CA_MDi_PX`、`CA_MDi_PY` 是分配器內部的 FLU 座標。
 > 符號：$\mathbf e_3=[0,0,1]^\top$；$[\cdot]_\times$ 為叉積反對稱矩陣，$(\cdot)^\vee$ 為其反運算；$R_x,R_y,R_z$ 為基本旋轉矩陣；$i=1,\dots,N$（$N=4$）為推力器編號。
@@ -77,7 +79,7 @@ $$
 $$
 即 roll、pitch 力矩來自各推力器垂直分量的差動，yaw 力矩來自水平分量的切向成分。
 
-推力器位置與韌體編號如下。TVMD 分配器內部使用 FLU（$X$ 向前、$Y$ 向左、$Z$ 向上；推力 $f_z>0$ 朝上，控制命令經 `coord_trans` 由 FRD 轉為 FLU），所以 `CA_MDi_PX`、`CA_MDi_PY` 直接就是 FLU 座標；若以 PX4 一般的 FRD 機體座標（$Y$ 向右、$Z$ 向下）表示，$y$、$z$ 取相反號。
+推力器位置與韌體編號如下。TVDF-Quad 分配器內部使用 FLU（$X$ 向前、$Y$ 向左、$Z$ 向上；推力 $f_z>0$ 朝上，控制命令經 `coord_trans` 由 FRD 轉為 FLU），所以 `CA_MDi_PX`、`CA_MDi_PY` 直接就是 FLU 座標；若以 PX4 一般的 FRD 機體座標（$Y$ 向右、$Z$ 向下）表示，$y$、$z$ 取相反號。
 
 **FLU（本文，亦即 `CA_MDi_PX`、`CA_MDi_PY` 的數值）**
 

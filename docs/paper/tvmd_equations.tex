@@ -1,4 +1,4 @@
-% TVMD full-pose control: modeling, control, and control allocation
+% TVDF-Quad full-pose control: modeling, control, and control allocation
 % English counterpart of tvmd_equations.md -- keep both files in sync.
 \documentclass[11pt]{article}
 \usepackage[margin=2.5cm]{geometry}
@@ -42,7 +42,7 @@
 \newtheorem{assumption}{Assumption}
 \newtheorem{remark}{Remark}
 
-\title{Full-Pose Control of a Thrust-Vectoring Multi-Ducted Vehicle:\\ Modeling, Control, and Control Allocation}
+\title{TVDF-Quad: A Full-Pose Control Framework for a Fully Actuated\\ Thrust-Vectoring Ducted-Fan Quadrotor Under Actuator Constraints}
 \date{}
 
 \begin{document}
@@ -127,7 +127,7 @@ or, in scalar form,
 \tau_y=-\sum_{i=1}^{4}x_if_{z,i},\qquad
 \tau_z=\sum_{i=1}^{4}\big(x_if_{y,i}-y_if_{x,i}\big),
 \end{equation}
-i.e., roll and pitch torques arise from differential vertical thrust and the yaw torque from the tangential part of the lateral components. The thruster positions and firmware indices are listed in Table~\ref{tab:pos}. The TVMD allocator works internally in the FLU frame ($X$ forward, $Y$ left, $Z$ up; $f_z>0$ points up, and FRD commands are converted to FLU before allocation), so the position parameters of the firmware are FLU coordinates; in the conventional FRD body frame of PX4 ($Y$ right, $Z$ down) the signs of $y$ and $z$ flip. $z_i=0$ in both. The mapping was verified with flight data: the FRD roll-torque command correlates with $(u_{m,1}+u_{m,3})-(u_{m,2}+u_{m,4})$ with coefficient $+0.89$ (rolling right requires more thrust on the left), and the pitch-torque command with $(u_{m,1}+u_{m,2})-(u_{m,3}+u_{m,4})$ with coefficient $+0.99$ (pitching up requires more thrust in front).
+i.e., roll and pitch torques arise from differential vertical thrust and the yaw torque from the tangential part of the lateral components. The thruster positions and firmware indices are listed in Table~\ref{tab:pos}. The TVDF-Quad allocator works internally in the FLU frame ($X$ forward, $Y$ left, $Z$ up; $f_z>0$ points up, and FRD commands are converted to FLU before allocation), so the position parameters of the firmware are FLU coordinates; in the conventional FRD body frame of PX4 ($Y$ right, $Z$ down) the signs of $y$ and $z$ flip. $z_i=0$ in both. The mapping was verified with flight data: the FRD roll-torque command correlates with $(u_{m,1}+u_{m,3})-(u_{m,2}+u_{m,4})$ with coefficient $+0.89$ (rolling right requires more thrust on the left), and the pitch-torque command with $(u_{m,1}+u_{m,2})-(u_{m,3}+u_{m,4})$ with coefficient $+0.99$ (pitching up requires more thrust in front).
 \begin{table}[h]
 \centering
 \caption{Thruster positions and firmware indices in the FLU frame (used here and by the allocator) and in the FRD frame.}\label{tab:pos}
