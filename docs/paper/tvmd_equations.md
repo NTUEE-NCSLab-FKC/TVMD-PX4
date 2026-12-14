@@ -209,6 +209,31 @@ $a_x,a_y$ 為差動推力可產生的 roll / pitch 力矩，$a_z$ 為各推力�
 
 ---
 
+### 1.8 機體與控制器參數
+
+| 參數 | 符號 | 數值 |
+|---|---|---|
+| 質量 | $m$ | $2.0$ kg |
+| 轉動慣量 | $J$ | $\mathrm{diag}(0.038,\ 0.042,\ 0.071)$ kg·m² |
+| 力臂 | $l_x,\ l_y$ | $0.16$ m，$0.16$ m |
+| 單顆最大推力 | $T_{\max}$ | $9$ N |
+| 舵機行程 | $\sigma_x,\ \sigma_y$ | $\pm30^\circ$，$\pm30^\circ$ |
+| 讓步角 | $\sigma_Y$ | $25^\circ$ |
+
+註（暫定值，待確認）：$m$ 為空機重（含電源線約 2.2 kg；懸停時分配器總推力反推約 2.0 kg）；$J$ 為控制器使用之值（韌體 `calc_team_inertia`：`VEH_NAV_I*` 加上四個 0.1 kg 模組於 $(\pm0.16,\pm0.16)$ m 的平行軸項），由飛行 log 辨識約為 $\mathrm{diag}(0.029,0.038,0.066)$ kg·m²；$l_x,l_y$ 為 `CA_MDi_PX/PY`；舵機行程為分配器角度上限（`CA_SV_TLi_MINA/MAXA`，實測對應約 $\pm35^\circ$）；$\sigma_Y$ 為 `PFA_YIELD_TILT`。數值取自 2026-12-13 的飛行 log。
+
+
+**控制器增益。** 實作採正規化形式 $\mathbf f_d=m(\cdots+K_p\mathbf e_p+K_v\mathbf e_v)$、$\boldsymbol\tau_B=-J(K_R\mathbf e_R+K_\omega\boldsymbol\omega)$；換算為力／力矩增益 $k_p=mK_p$、$k_v=mK_v$、$k_R=JK_R$、$k_\omega=JK_\omega$（逐軸，與 MorphQuad 相同單位），其中 $m=2.0$ kg、$J=\mathrm{diag}(0.038,0.042,0.071)$ kg·m²。
+
+| 增益 | 符號 | 正規化值 | 換算值 |
+|---|---|---|---|
+| 位置增益 | $K_p\ /\ k_p$ | $(25,\ 25,\ 20)$ s⁻² | $(50,\ 50,\ 40)$ N/m |
+| 速度增益 | $K_v\ /\ k_v$ | $(10,\ 10,\ 10)$ s⁻¹ | $(20,\ 20,\ 20)$ N·s/m |
+| 姿態增益 | $K_R\ /\ k_R$ | $(50,\ 50,\ 50)$ s⁻² | $(1.90,\ 2.10,\ 3.55)$ N·m/rad |
+| 角速度增益 | $K_\omega\ /\ k_\omega$ | $(15,\ 15,\ 8)$ s⁻¹ | $(0.57,\ 0.63,\ 0.57)$ N·m·s/rad |
+
+各軸依序為 $(x,y,z)$ 或 (roll, pitch, yaw)；來源為 `PFA_GAIN_{X,Y,Z}_{P,D}` 與 `PFA_{ROLL,PITCH,YAW}_{P,D}`。正規化值對應每軸二階系統 $\omega_n=\sqrt{K_p}$、$\zeta=K_v/(2\sqrt{K_p})$：平移 $\omega_n\approx5$ rad/s、$\zeta\approx1$；roll/pitch $\omega_n\approx7.1$ rad/s、$\zeta\approx1.06$；yaw $\zeta\approx0.57$。
+
 ## 2 Control
 
 ### 2.1 位置控制器

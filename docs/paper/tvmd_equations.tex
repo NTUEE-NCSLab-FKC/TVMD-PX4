@@ -242,6 +242,42 @@ a_z=\sum_i\max_{\f_i\in\mathcal U_{f,i},\,f_{z,i}=F_z/N}|x_if_{y,i}-y_if_{x,i}|,
 \end{equation}
 where $a_x,a_y$ are the roll/pitch torques available from differential thrust, $a_z$ is the maximum yaw torque from tangential components at $f_{z,i}=F_z/N$ (computed numerically), and $s_\tau$ is a safety factor ($0.7$ in the implementation).
 
+\subsection{Vehicle and controller parameters}\label{sec:params}
+Table~\ref{tab:params} lists the vehicle parameters and Table~\ref{tab:gains} the controller gains (provisional values).
+\begin{table}[ht]
+\centering
+\caption{Vehicle and controller parameters (provisional).}\label{tab:params}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Parameter & Symbol & Value\\
+\midrule
+Mass & $m$ & $2.0$~kg\\
+Moment of inertia & $J$ & $\diag(0.038,\ 0.042,\ 0.071)$~kg\,m$^2$\\
+Moment arms & $l_x,\ l_y$ & $0.16$~m, $0.16$~m\\
+Maximum thrust per thruster & $T_{\max}$ & $9$~N\\
+Servo range & $\sigma_x,\ \sigma_y$ & $\pm30^\circ$, $\pm30^\circ$\\
+Yield angle & $\sigma_Y$ & $25^\circ$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The implementation uses the normalized form $\f_d=m(\cdots+K_p\ee_p+K_v\ee_v)$ and $\tauv_B=-J(K_R\ee_R+K_\omega\w)$. The equivalent force/torque gains are $k_p=mK_p$, $k_v=mK_v$, $k_R=JK_R$ and $k_\omega=JK_\omega$ (per axis, in the units used by MorphQuad), with $m=2.0$~kg and $J=\diag(0.038,0.042,0.071)$~kg\,m$^2$, the inertia used by the controller (the frame inertia plus four $0.1$~kg modules at $(\pm0.16,\pm0.16)$~m via the parallel-axis theorem; flight-log identification gives approximately $\diag(0.029,0.038,0.066)$~kg\,m$^2$).
+\begin{table}[ht]
+\centering
+\caption{Controller gains (provisional): normalized values and equivalent force/torque gains, ordered $(x,y,z)$ or (roll, pitch, yaw).}\label{tab:gains}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Gain & Symbol & Normalized & Force/torque gain\\
+\midrule
+Position & $K_p$ / $k_p$ & $(25,\ 25,\ 20)$~s$^{-2}$ & $(50,\ 50,\ 40)$~N/m\\
+Velocity & $K_v$ / $k_v$ & $(10,\ 10,\ 10)$~s$^{-1}$ & $(20,\ 20,\ 20)$~N\,s/m\\
+Attitude & $K_R$ / $k_R$ & $(50,\ 50,\ 50)$~s$^{-2}$ & $(1.90,\ 2.10,\ 3.55)$~N\,m/rad\\
+Angular velocity & $K_\omega$ / $k_\omega$ & $(15,\ 15,\ 8)$~s$^{-1}$ & $(0.57,\ 0.63,\ 0.57)$~N\,m\,s/rad\\
+\bottomrule
+\end{tabular}
+\end{table}
+In the normalized form each axis is a second-order system with $\omega_n=\sqrt{K_p}$ and $\zeta=K_v/(2\sqrt{K_p})$: $\omega_n\approx5$~rad/s and $\zeta\approx1$ for translation, $\omega_n\approx7.1$~rad/s and $\zeta\approx1.06$ for roll and pitch, and $\zeta\approx0.57$ for yaw.
+
 %==========================================================================
 \section{Control}\label{sec:control}
 
