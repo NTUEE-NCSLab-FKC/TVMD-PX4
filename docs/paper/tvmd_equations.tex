@@ -214,7 +214,7 @@ where $n_x$ and $n_y$ count the thrusters with $\psi_i=0$ and $\psi_i=\pi/2$. Fo
 \end{equation}
 Any $\F_B$ inside this cone is realizable by the equal split $\f_i=\F_B/N$, so the cone is an inner approximation of the AFS. The thrust cone used by the position controller, $\|\F_{B,xy}\|\le\tan\bar\sigma\,F_z$ with $\bar\sigma=\min(\sigma_x,\sigma_y)$, is its inscribed circular cone.
 
-\subsection{Attainable moment space (AMS): ellipsoidal approximation}
+\subsection{Attainable moment space (AMS): ellipsoidal approximation and force-conditioned AMS}
 \paragraph{(a) Global analytic ellipsoid} (used for analysis; square frame $|x_i|=|y_i|=\ell_i$, $z_i=0$, $\psi_i=0$, zero thrust lower bound):
 \begin{equation}
 \tilde{\mathcal U}_\tau=\{\tauv:\ \tauv^\top D\tauv\le1\},\quad
@@ -241,6 +241,43 @@ a_x=\bar\ell_y\,\mu(F_z),\quad a_y=\bar\ell_x\,\mu(F_z),\quad
 a_z=\sum_i\max_{\f_i\in\mathcal U_{f,i},\,f_{z,i}=F_z/N}|x_if_{y,i}-y_if_{x,i}|,
 \end{equation}
 where $a_x,a_y$ are the roll/pitch torques available from differential thrust, $a_z$ is the maximum yaw torque from tangential components at $f_{z,i}=F_z/N$ (computed numerically), and $s_\tau$ is a safety factor ($0.7$ in the implementation).
+\paragraph{(c) Force-conditioned AMS and its polyhedral inner approximation} (used in the proofs). The joint attainable wrench set and the force-conditioned AMS are
+\begin{equation}
+\mathcal U_w=\{M\f:\ \f_i\in\mathcal U_{f,i}\},\qquad
+\mathcal T(\F_B)=\{M_\tau\f:\ M_f\f=\F_B,\ \f_i\in\mathcal U_{f,i}\},\qquad
+[\F_B;\tauv]\in\mathcal U_w\iff\tauv\in\mathcal T(\F_B).
+\end{equation}
+$\mathcal T(\F_B)$ depends on the full $\F_B$, not only on $F_z$, and separately feasible force and torque need not be jointly feasible. The ellipsoid \eqref{eq:cams} depends on $F_z$ only and is not proven to be an inner approximation of $\mathcal T(\F_B)$ (numerically it over-estimates the yaw capacity once the thrust is tilted by more than about $16^\circ$ relative to the body); it is therefore used only as an engineering pre-scaling and capability description.
+
+With the convex inner thruster set
+\begin{equation}
+\mathcal U^c_{f,i}=\big\{\f:\ |f_x|\le f_z\tan\sigma_y,\ |f_y|\le f_z\tan\sigma_x,\ f_z\ge T_{\min},\ \|\f\|\le T_{\max}\big\}\subseteq\mathcal U_{f,i}
+\end{equation}
+(since $\sqrt{f_x^2+f_z^2}\ge f_z$ and $\|\f\|\ge f_z$) and the fixed pseudo-inverse allocation $\f_i=\tfrac14\F_B+A_i\tauv$, where $A_i$ is the block of thruster $i$ in the torque columns of $M^\dagger$ (Section~\ref{sec:nullspace}), define
+\begin{equation}\label{eq:TA}
+\boxed{\ \mathcal T_A(\F_B)=\Big\{\tauv:\ \tfrac14\F_B+A_i\tauv\in\mathcal U^c_{f,i},\ i=1,\dots,4\Big\}\subseteq\mathcal T(\F_B)\ }
+\end{equation}
+Per thruster,
+\begin{equation}
+f_{z,i}=\frac{F_z}{4}+\frac{y_i\,\tau_x}{4l_y^2}-\frac{x_i\,\tau_y}{4l_x^2},\qquad
+f_{x,i}=\frac{F_x}{4}-\frac{y_i\,\tau_z}{4\rho},\qquad
+f_{y,i}=\frac{F_y}{4}+\frac{x_i\,\tau_z}{4\rho},\qquad \rho=l_x^2+l_y^2 .
+\end{equation}
+The constraints $\pm f_{x,i}\le f_{z,i}\tan\sigma_y$, $\pm f_{y,i}\le f_{z,i}\tan\sigma_x$ and $f_{z,i}\ge T_{\min}$ are linear in $\tauv$ (20 half-spaces in total) and the thrust limits are four balls:
+\begin{equation}
+\mathcal T_A(\F_B)=\big\{\tauv:\ \mathbf h_j^\top\tauv\le b_j(\F_B),\ j=1,\dots,20\big\}\ \cap\ \bigcap_{i=1}^4\big\{\tauv:\ \|\tfrac14\F_B+A_i\tauv\|\le T_{\max}\big\},
+\end{equation}
+with $b_j$ linear in $F_x/4,F_y/4,F_z/4$. Properties:
+\begin{itemize}
+\item It is convex and depends on the full $\F_B$; its roll--pitch slice is a diamond because roll and pitch share each $f_z$.
+\item Every torque in it is realized exactly in one step by $\tfrac14\F_B+A_i\tauv$, and by convexity the whole segment from the baseline is feasible, i.e.\ the first TWA step reaches $d_1=1$ (Proposition~\ref{prop:wrench}).
+\item The radius of its inscribed ball, the guaranteed torque magnitude, is
+\begin{equation}\label{eq:tauunder}
+\underline\tau(\F_B)=\min\Big\{\min_j\frac{b_j(\F_B)}{\|\mathbf h_j\|},\ \frac{T_{\max}-\|\F_B\|/4}{\max_i\|A_i\|_2}\Big\}.
+\end{equation}
+\end{itemize}
+For $m=2.0$~kg, $\sigma_x=\sigma_y=30^\circ$, $T\in[1.17,9.015]$~N and $l_x=l_y=0.16$~m ($\max_i\|A_i\|_2=2.21$~m$^{-1}$), the pure roll/yaw limits of $\mathcal T_A$ are $2.39/3.62$, $1.68/1.94$ and $0.60/0.70$~N\,m for a thrust tilt of $0^\circ$, $15^\circ$ and $25^\circ$ relative to the body $z$ axis, against $2.39/3.62$, $2.39/2.78$ and $2.05/2.15$~N\,m for the exact set; $\underline\tau(\F_B)=1.69$, $1.31$, $1.01$, $0.70$ and $0.36$~N\,m for $0^\circ$, $10^\circ$, $15^\circ$, $20^\circ$ and $25^\circ$. At hover $\mathcal T_A$ coincides with the exact set; with tilted thrust it is conservative because it does not use null-space redistribution. It is therefore used in the proofs, while the online allocation (TWA and PTE) uses the null space to go beyond it.
+
 
 \subsection{Vehicle and controller parameters}\label{sec:params}
 Table~\ref{tab:params} lists the vehicle parameters and Table~\ref{tab:gains} the controller gains (provisional values).
@@ -388,29 +425,34 @@ $0<\underline f_r\le\|\f_r\|\le\bar f_r$ and $\sigma_Y<\bar\sigma$.
 Controller and allocator use the same $m$, $F_{\max}$, $J$ and thruster model, so the allocator realizes the wrench map \eqref{eq:wrench}.
 \end{assumption}
 
-\begin{proposition}[Wrench preservation]\label{prop:wrench}
-If $\uu_r\in\tilde{\mathcal U}_f\times\tilde{\mathcal U}_\tau(F_z)$, the allocation of Section~\ref{sec:ca} yields $M\f=\uu_r$.
+\begin{proposition}[Sufficient condition for exact allocation]\label{prop:wrench}
+Let the force target $\uu_{f,d}$ satisfy $\tfrac14\uu_{f,d}\in\mathcal U^c_{f,i}$ for $i=1,\dots,4$ and let $\uu_{\tau,d}\in\mathcal T_A(\uu_{f,d})$ of \eqref{eq:TA}. Then the first TWA step reaches $d_1=1$ and the allocation yields $M\f=\uu_d$. In particular, if $\uu_{f,r}\in\tilde{\mathcal U}_f$, so that the projection is inactive, and $\uu_{\tau,r}\in\mathcal T_A(\uu_{f,r})$, then $M\f=\uu_r$.
 \end{proposition}
 \begin{proof}
-The projection is inactive, so $\uu_d=\uu_r$. The torque-free baseline gives $M\f^{(0)}=[\uu_{f,d};\mathbf 0]$. Each TWA step realizes $d\,\uu_\Delta$ exactly; since $\uu_r$ is attainable, $c=1$ and $M\f=\uu_r$. PTE is not executed when $c=1$. The inward-tilt step adds $k\beta\hat{\mathbf n}_{\mathrm{in}}\in\mathcal N(M)$ and leaves $M\f$ unchanged.
+The torque-free baseline $\f_i^{(0)}=\tfrac14\uu_{f,d}$ lies in $\mathcal U^c_{f,i}$ and $M\f^{(0)}=[\uu_{f,d};\mathbf 0]$. The first TWA direction is $\f_c=M^\dagger[\mathbf 0;\uu_{\tau,d}]$, whose $i$th block is $A_i\uu_{\tau,d}$. Since $\uu_{\tau,d}\in\mathcal T_A$, the end point $\tfrac14\uu_{f,d}+A_i\uu_{\tau,d}$ lies in $\mathcal U^c_{f,i}$; by convexity the whole segment $\tfrac14\uu_{f,d}+tA_i\uu_{\tau,d}$, $t\in[0,1]$, lies in $\mathcal U^c_{f,i}\subseteq\mathcal U_{f,i}$, so the ray step of Section~\ref{sec:raycast} gives $t^\star\ge1$. Hence $d_1=1$, $c=1$ and $M\f=M\f^{(0)}+[\mathbf 0;\uu_{\tau,d}]=\uu_d$. PTE is not executed when $c=1$, and the inward-tilt step adds $k\beta\hat{\mathbf n}_{\mathrm{in}}\in\mathcal N(M)$, which leaves $M\f$ unchanged.
 \end{proof}
+The condition is sufficient but not necessary: for $\uu_{\tau,d}\notin\mathcal T_A$ the later TWA steps and PTE may still achieve exact allocation through the null space, but direction preservation does not imply completeness, so no such guarantee is claimed.
 
 \begin{lemma}[Feasible set]\label{lem:feasible}
 Let $\Delta\f=m(K_p\ee_p+K_v\ee_v)$, $\Psi(R,R_d)=\tfrac12\tr(I-R_d^\top R)$, $\vartheta_R=\arccos(1-\Psi)$, and
 \begin{equation}
 \Omega=\Big\{(\ee_p,\ee_v,R,\ee_\omega):\ \|\Delta\f\|\le\varepsilon_f,\ \vartheta_R\le\bar\vartheta_R,\ \|\tauv_B\|\le\underline\tau\Big\},
 \end{equation}
-with $\varepsilon_f,\bar\vartheta_R,\underline\tau>0$ satisfying
+with $0<\varepsilon_f<\underline f_r$, $\bar\vartheta_R,\underline\tau>0$, a thrust cone $\bar\sigma<\min(\sigma_x,\sigma_y)$, and
 \begin{equation}\label{eq:margins}
 \sigma_Y+\bar\vartheta_R+\arcsin\frac{\varepsilon_f}{\underline f_r}\le\bar\sigma,\qquad
 (\bar f_r+\varepsilon_f)\sin\bar\sigma\le\beta_{xy}F_{\max},\qquad
 \sigma_Y+\arcsin\frac{\varepsilon_f+\tau_f\sup\|\dot\f_r\|}{\underline f_r}<\bar\sigma+\delta,
 \end{equation}
-and $\underline\tau$ the smallest semi-axis of \eqref{eq:cams} times $s_\tau$. Then in $\Omega$: (a) the box, vertical priority and thrust cone are inactive and $R\F_B=\f_d$; (b) the drift protection is inactive, so $R_d$ depends only on $R_r$ and $\f_r$; (c) $\uu_r$ is attainable and, by Proposition~\ref{prop:wrench}, $M\f=\uu_r$.
+\begin{equation}
+(\underline f_r-\varepsilon_f)\cos\bar\sigma\ge NT_{\min},\qquad \bar f_r+\varepsilon_f\le NT_{\max},\qquad
+\underline\tau\le\min_{\F\in\Phi}\underline\tau(\F),
+\end{equation}
+where $\Phi=\{\F:\ \underline f_r-\varepsilon_f\le\|\F\|\le\bar f_r+\varepsilon_f,\ \angle(\F,\ee_3)\le\bar\sigma\}$ and $\underline\tau(\F)$ is the inscribed-ball radius \eqref{eq:tauunder} of $\mathcal T_A(\F)$. Assume also $\|\bar\f_d(0)-\f_r(0)\|\le\varepsilon_f+\tau_f\sup\|\dot\f_r\|$ and $\varphi_2(0)=0$. Then in $\Omega$: (a) the box, vertical priority and thrust cone are inactive and $R\F_B=\f_d$; (b) the drift protection is inactive, so $R_d$ depends only on $R_r$ and $\f_r$; (c) $\tfrac14\F_B\in\mathcal U^c_{f,i}$ and $\tauv_B\in\mathcal T_A(\F_B)$, so $M\f=\uu_r$ by Proposition~\ref{prop:wrench}.
 \end{lemma}
 \begin{proof}[Proof sketch]
 The attitude yield guarantees $\angle(R_d\ee_3,\f_r)\le\sigma_Y$. By the triangle inequality,
-$\angle(R\ee_3,\f_d)\le\angle(R\ee_3,R_d\ee_3)+\angle(R_d\ee_3,\f_r)+\angle(\f_r,\f_d)\le\bar\vartheta_R+\sigma_Y+\arcsin(\varepsilon_f/\underline f_r)\le\bar\sigma$, so the thrust cone is inactive; the lateral body component is at most $\|\f_d\|\sin\bar\sigma\le\beta_{xy}F_{\max}$, so the box and the vertical priority are inactive. The filtered force differs from $\f_r$ by at most $\varepsilon_f+\tau_f\sup\|\dot\f_r\|$, hence $\theta_2<\bar\sigma+\delta$.
+$\angle(R\ee_3,\f_d)\le\angle(R\ee_3,R_d\ee_3)+\angle(R_d\ee_3,\f_r)+\angle(\f_r,\f_d)\le\bar\vartheta_R+\sigma_Y+\arcsin(\varepsilon_f/\underline f_r)\le\bar\sigma$, so the thrust cone is inactive; the lateral body component is at most $\|\f_d\|\sin\bar\sigma\le\beta_{xy}F_{\max}$, so the box and the vertical priority are inactive. With $\mathbf q_f=\bar\f_d-\f_r$, $\dot{\mathbf q}_f=(\Delta\f-\mathbf q_f)/\tau_f-\dot\f_r$, so $\|\mathbf q_f(t)\|\le e^{-t/\tau_f}\|\mathbf q_f(0)\|+(1-e^{-t/\tau_f})(\varepsilon_f+\tau_f\sup\|\dot\f_r\|)$, which under the initial condition bounds the filtered force for all $t$; hence $\theta_2<\bar\sigma+\delta$, and with $\varphi_2(0)=0$ the second-stage angle stays zero. For (c), $\F_B=R^\top\f_d$ has $\|\F_B\|\in[\underline f_r-\varepsilon_f,\bar f_r+\varepsilon_f]$ and makes an angle at most $\bar\sigma<\min(\sigma_x,\sigma_y)$ with the body $z$ axis, so $\F_B\in\Phi$; the angle gives $|F_x|\le F_z\tan\sigma_y$ and $|F_y|\le F_z\tan\sigma_x$, and the thrust bounds give $F_z/4\ge T_{\min}$ and $\|\F_B\|/4\le T_{\max}$, i.e.\ $\tfrac14\F_B\in\mathcal U^c_{f,i}$; finally $\|\tauv_B\|\le\underline\tau\le\underline\tau(\F_B)$ gives $\tauv_B\in\mathcal T_A(\F_B)$.
 \end{proof}
 
 \begin{theorem}[Local exponential stability]\label{thm:local}
@@ -485,22 +527,27 @@ Outside $\Omega$ the prioritized force saturation is active and Theorem~\ref{thm
 \end{remark}
 
 \begin{remark}[Numerical region of attraction]\label{rem:roa}
-With $m=1.76$\,kg (from hover thrust), $\|\mathbf a_r\|\le0.5$\,m/s$^2$ ($\underline f_r=16.4$\,N, $\bar f_r=18.2$\,N), $\|\dot\f_r\|\le2.2$\,N/s, $K_p=\diag(16,25,20)$, $K_v=\diag(8,10,10)$, $K_R=50$, $K_\omega\in[8,15]$, $\beta_{xy}F_{\max}=10.8$\,N, $\delta=15^\circ$, $\tau_f=0.3$\,s, $\underline\tau=0.7\times2.44=1.71$\,Nm, splitting the margin $\bar\sigma-\sigma_Y$ equally between $\bar\vartheta_R$ and $\arcsin(\varepsilon_f/\underline f_r)$, and $c_1=1.56$, $c_2=1.21$:
+With the parameters of Section~\ref{sec:params}: $m=2.0$\,kg, $\|\mathbf a_r\|\le0.5$\,m/s$^2$ ($\underline f_r=18.6$\,N, $\bar f_r=20.6$\,N), $\|\dot\f_r\|\le2.5$\,N/s, $K_p=\diag(25,25,20)$, $K_v=\diag(10,10,10)$, $K_R=50I$, $K_\omega=\diag(15,15,8)$, $J=\diag(0.038,0.042,0.071)$, servo range $\sigma_x=\sigma_y=30^\circ$, $T\in[1.17,9.015]$\,N, $\beta_{xy}F_{\max}=10.8$\,N, $\delta=15^\circ$ and $\tau_f=0.3$\,s. The attitude part uses the normalized Lyapunov function $\mathcal V_2=k_R\Psi+\tfrac12\|\ee_\omega\|^2+c_2\ee_R^\top\ee_\omega$ (the inertia cancels in the implemented torque $-J(K_R\ee_R+K_\omega\w)$, $k_R=50$), with $c_2<\min\{\sqrt{k_R},\,4k_R\underline K_\omega/(4k_R+\bar K_\omega^2)\}=3.76$; the translational part requires $c_1<\min\{\sqrt{\underline k_p},\,4\underline k_p\underline k_v/(4\underline k_p+\bar k_v^2)\}=4.44$. We take $c_1=2.22$ and $c_2=0.75$.
+
+Procedure: (i) the angle margin $\bar\sigma-\sigma_Y$ is split equally between $\bar\vartheta_R$ and $\arcsin(\varepsilon_f/\underline f_r)$, with $\varepsilon_f$ also limited by $(\bar f_r+\varepsilon_f)\sin\bar\sigma\le\beta_{xy}F_{\max}$; (ii) $\underline\tau=\min_{\F\in\Phi}\underline\tau(\F)$ is computed from $\mathcal T_A$ in \eqref{eq:tauunder} (the worst case is a thrust tilted by $\bar\sigma$ relative to the body); (iii) if the torque bound $\max_kJ_{kk}(K_R\sin\bar\vartheta_R+K_{\omega,k}\|\ee_\omega\|_{\max})$ inside the attitude sublevel set exceeds $\underline\tau$, $\bar\vartheta_R$ is reduced; (iv) the translational region is $\{\mathcal V_1\le\nu_1\}$ with $\nu_1=\varepsilon_f^2/\big(2\lambda_{\max}(H_fP_p^{-1}H_f^\top)\big)$, $P_p=\begin{bmatrix}K_p&c_1I\\c_1I&I\end{bmatrix}$, $H_f=m[K_p\ K_v]$. All rows satisfy the thrust bounds and the second-stage condition of Lemma~\ref{lem:feasible}.
 \begin{center}
+\small
 \begin{tabular}{@{}cccccccc@{}}
 \toprule
-$\bar\sigma$ & $\sigma_Y$ & $\bar\vartheta_R$ & $\varepsilon_f$ (N) & $|e_{p,i}|$ ($\ee_v=\mathbf 0$) & $|e_{v,i}|$ ($\ee_p=\mathbf 0$) & $\|\ee_\omega\|_{\max}$\\
+$\bar\sigma$ & $\sigma_Y$ & $\bar\vartheta_R$ & $\varepsilon_f$ (N) & $\underline\tau$ (N\,m) & $\|\ee_\omega\|_{\max}$ & $|e_{p,i}|$ ($\ee_v=\mathbf 0$) & $\|\ee_v\|$ ($\ee_p=\mathbf 0$)\\
 \midrule
-30$^\circ$ & 0$^\circ$ (hover) & 15$^\circ$\,* & 3.45 & 4.8 / 3.9 / 4.3 cm & 0.19 m/s & 1.85 rad/s\,*\\
-30$^\circ$ & 20$^\circ$ & 5.0$^\circ$ & 1.43 & 2.0 / 1.6 / 1.8 cm & 0.08 m/s & 0.62 rad/s\\
-30$^\circ$ & 25$^\circ$ & 2.5$^\circ$ & 0.71 & 1.0 / 0.8 / 0.9 cm & 0.04 m/s & 0.31 rad/s\\
-30$^\circ$ & 30$^\circ$ & -- & -- & empty & empty & --\\
-28$^\circ$ & 20$^\circ$ & 4.0$^\circ$ & 1.14 & 1.6 / 1.3 / 1.4 cm & 0.06 m/s & 0.49 rad/s\\
-28$^\circ$ & 25$^\circ$ & 1.5$^\circ$ & 0.43 & 0.6 / 0.5 / 0.5 cm & 0.02 m/s & 0.19 rad/s\\
+25$^\circ$ & 0$^\circ$ & 1.69$^\circ$ & 4.93 & 0.23 & 0.21 rad/s & 4.9 / 4.9 / 5.5 cm & 0.25 m/s\\
+25$^\circ$ & 10$^\circ$ & 1.72$^\circ$ & 4.28 & 0.24 & 0.21 rad/s & 4.3 / 4.3 / 4.8 cm & 0.21 m/s\\
+25$^\circ$ & 15$^\circ$ & 1.94$^\circ$ & 2.61 & 0.27 & 0.24 rad/s & 2.6 / 2.6 / 2.9 cm & 0.13 m/s\\
+25$^\circ$ & 20$^\circ$ & 2.25$^\circ$ & 0.89 & 0.30 & 0.28 rad/s & 0.9 / 0.9 / 1 cm & 0.045 m/s\\
+28$^\circ$ & 0$^\circ$ & 0.81$^\circ$ & 2.38 & 0.11 & 0.10 rad/s & 2.4 / 2.4 / 2.7 cm & 0.12 m/s\\
+28$^\circ$ & 15$^\circ$ & 0.79$^\circ$ & 2.38 & 0.11 & 0.10 rad/s & 2.4 / 2.4 / 2.7 cm & 0.12 m/s\\
+28$^\circ$ & 20$^\circ$ & 0.82$^\circ$ & 2.33 & 0.11 & 0.10 rad/s & 2.3 / 2.3 / 2.6 cm & 0.12 m/s\\
+28$^\circ$ & 25$^\circ$ & 0.89$^\circ$ & 0.69 & 0.12 & 0.11 rad/s & 0.7 / 0.7 / 0.8 cm & 0.034 m/s\\
 \bottomrule
 \end{tabular}
 \end{center}
-($\bar\sigma=30^\circ$ is the firmware value and $28^\circ$ the measured travel of the $y$ servo. *The torque bound in this row, $2.9$\,Nm, exceeds $\underline\tau$; the attitude share must be reduced, e.g., to $\bar\vartheta_R\approx8^\circ$.) Two observations: (i) the region of attraction shrinks to zero as $\sigma_Y\to\bar\sigma$ and Lemma~\ref{lem:feasible} fails at $\sigma_Y=\bar\sigma$, consistent with the $y$-servo saturation observed at 30$^\circ$, so $\sigma_Y$ must stay strictly below $\bar\sigma$ with margin; (ii) the estimate relies on worst-case angle inequalities and Lyapunov sublevel sets and is conservative: tracking errors of a few centimeters in flight exceed it, yet converge without saturation.
+Here $\bar\sigma$ is the thrust cone of the position controller and must be strictly smaller than the servo range $30^\circ$; at $\bar\sigma=30^\circ$, $\underline\tau=0$ and Lemma~\ref{lem:feasible} fails. Three observations: (i) the region is limited mainly by $\underline\tau$: Lemma~\ref{lem:feasible} requires torque capability for every $\F\in\Phi$, including thrust tilted up to $\bar\sigma$, where $\mathcal T_A$ is conservative, so $\underline\tau$ is only $0.1$--$0.3$\,N\,m and the attitude region about $1$--$2^\circ$ and $0.1$--$0.3$\,rad/s; $\underline\tau$ halves from $\bar\sigma=25^\circ$ to $28^\circ$. (ii) As $\sigma_Y\to\bar\sigma$, $\varepsilon_f\to0$ and the translational region vanishes, so $\sigma_Y$ must stay below $\bar\sigma$ with margin. (iii) The estimate relies on worst-case angle inequalities, the fixed-allocation inner approximation $\mathcal T_A$ and Lyapunov sublevel sets and is conservative: tracking errors of a few centimeters and degrees in flight exceed it, yet converge. Replacing $\mathcal T_A$ by the exact force-conditioned AMS, which exploits the null space and is computed numerically, would enlarge $\underline\tau$ and the region considerably.
 \end{remark}
 
 \subsubsection{Cascade structure: attitude converges first, then position}
@@ -886,9 +933,9 @@ For TWA and PTE, $d_k=t^\star$ (or $d'_l=t^\star$) and thruster $i^\star$ is rem
 \begin{equation}
 \boxed{\ \uu_d=\begin{bmatrix}\uu_{f,d}\\\uu_{\tau,d}\end{bmatrix}=\mathrm{Proj}(\uu_r),\qquad
 \uu_{f,d}=\mathrm{Proj}_{\tilde{\mathcal U}_f}(\uu_{f,r}),\qquad
-\uu_{\tau,d}=\uu_{\tau,r}\min\Big(1,\ \frac{s_\tau}{r}\Big)\ }
+\uu_{\tau,d}=\lambda\,\uu_{\tau,r},\ \ \lambda\in[0,1]\ }
 \end{equation}
-The force keeps its vertical component first, then its lateral part is scaled into the elliptic cone and the total thrust is limited; the torque keeps its direction and is scaled radially into the conditional AMS. If the request is attainable, $\uu_d=\uu_r$. The details follow.
+The force keeps its vertical component first, then its lateral part is scaled into the elliptic cone and the total thrust is limited; the torque keeps its direction and is only scaled radially. If the request is attainable, $\uu_d=\uu_r$. The details follow.
 
 \paragraph{Force} (onto $\tilde{\mathcal U}_f$, vertical first):
 \begin{equation}
@@ -899,12 +946,15 @@ e=\Big(\frac{u_{f,x}}{u_{f,z}\tan\sigma_y}\Big)^2+\Big(\frac{u_{f,y}}{u_{f,z}\ta
 \begin{equation}
 \uu_{f,d}=\uu_f\min\Big(1,\frac{NT_{\max}}{\|\uu_f\|}\Big).
 \end{equation}
-\paragraph{Torque} (radial scaling onto the conditional AMS, direction kept):
+\paragraph{Torque} (radial scaling, direction kept). With $\mathcal T_A(\uu_{f,d})$ of \eqref{eq:TA}, the largest scaling along $\uu_{\tau,r}$ is
 \begin{equation}
-r=\big\|\diag(a_x,a_y,a_z)^{-1}\uu_{\tau,r}\big\|,\qquad
-\uu_{\tau,d}=\uu_{\tau,r}\min\Big(1,\frac{s_\tau}{r}\Big),
+\lambda_A=\min\Big(1,\ \min_{j:\ \mathbf h_j^\top\uu_{\tau,r}>0}\frac{b_j(\uu_{f,d})}{\mathbf h_j^\top\uu_{\tau,r}},\ \lambda_T\Big),
 \end{equation}
-with $a_k=a_k(u_{f,d,z})$ from \eqref{eq:cams}. The allocation target is $\uu_d=[\uu_{f,d};\uu_{\tau,d}]$.
+where $\lambda_T$ is the smallest positive root of $\|\tfrac14\uu_{f,d}+A_i\lambda\uu_{\tau,r}\|=T_{\max}$ over the four thrusters. $\lambda_A\uu_{\tau,r}$ is the part guaranteed to be realized exactly by the pseudo-inverse in one step; this scaling equals the first TWA step $d_1$ along $M^\dagger[\mathbf 0;\uu_{\tau,r}]$ (computed with $\mathcal U^c_{f,i}$), so the pre-scaling may also be omitted and left to TWA. The implementation uses the ellipsoid \eqref{eq:cams} as an engineering pre-scaling,
+\begin{equation}
+r=\big\|\diag(a_x,a_y,a_z)^{-1}\uu_{\tau,r}\big\|,\qquad \lambda=\min\Big(1,\frac{s_\tau}{r}\Big),
+\end{equation}
+with $a_k=a_k(u_{f,d,z})$. If $\lambda\uu_{\tau,r}$ lies outside $\mathcal T_A$, the later TWA steps and PTE continue in the null space, keeping the force exact and the torque direction (Section~\ref{sec:integration}). For $\mathcal T_A(\uu_{f,d})$ to be nonempty with torque capability, the force projection should keep $\tfrac14\uu_{f,d}$ in the interior of $\mathcal U^c_{f,i}$, e.g.\ with a thrust cone $\bar\sigma$ smaller than the servo range (Lemma~\ref{lem:feasible}). The allocation target is $\uu_d=[\uu_{f,d};\uu_{\tau,d}]$.
 
 \subsection{Torque-free baseline}\label{sec:baseline}
 \begin{equation}
