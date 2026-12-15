@@ -192,7 +192,7 @@ or in twist form
 G\,\dot{\bm\xi}=C(\bm\xi)\,\bm\xi+M\f+\mathbf g_B+\mathbf w_{\mathrm{ext}},\qquad
 \mathbf w_{\mathrm{ext}}=\begin{bmatrix}R^\top\mathbf f_{\mathrm{ext}}\\\tauv_{\mathrm{ext}}\end{bmatrix}.
 \end{equation}
-Because $M$ has full row rank, every $\mathbf w_{\mathrm{ext}}$ lies in the range of the actuation (a matched disturbance) and can be cancelled exactly as long as the required compensating wrench remains attainable; beyond that, the saturation and the attitude constraint regulator of Section~\ref{sec:control} take over. In the closed loop of Section~\ref{sec:control}, (E1) becomes $\dot{\mathbf e}_v=-K_p\mathbf e_p-K_v\mathbf e_v-\mathbf f_{\mathrm{ext}}/m$ and (E2) becomes $J\dot{\mathbf e}_\omega=-k_R\mathbf e_R-k_\omega\mathbf e_\omega+\tauv_{\mathrm{ext}}$; bounded disturbances yield uniformly ultimately bounded errors, handled as in Corollary~1.
+Because $M$ has full row rank, every $\mathbf w_{\mathrm{ext}}$ lies in the range of the actuation (a matched disturbance) and can be cancelled exactly as long as the required compensating wrench remains attainable; beyond that, the saturation and the attitude constraint regulator of Section~\ref{sec:control} take over. In the closed loop of Section~\ref{sec:control}, (E1) becomes $\dot{\mathbf e}_v=-K_p\mathbf e_p-K_v\mathbf e_v-\mathbf f_{\mathrm{ext}}/m$ and (E2) becomes $\dot{\mathbf e}_\omega=-k_R\mathbf e_R-K_\omega\mathbf e_\omega+J^{-1}\tauv_{\mathrm{ext}}$; bounded disturbances yield uniformly ultimately bounded errors, handled as in Corollary~1.
 
 \subsection{Attainable force space (AFS): elliptic-cone approximation}
 The exact admissible set of one thruster, in $\mathcal F_{B_i}$ and by \eqref{eq:thruster}, is
@@ -386,15 +386,15 @@ with $\tau_f=0.3$\,s, $\delta=15^\circ$, recovery rate $\rho$, and tilt cap $\th
 \ee_R=\tfrac12\veemap{R_d^\top R-R^\top R_d},\qquad \ee_\omega=\w-R^\top R_d\w_d,
 \end{equation}
 \begin{equation}\label{eq:torque}
-\boxed{\ \tauv_B=-k_R\ee_R-k_\omega\ee_\omega+\w\times J\w-J\big(\hatx{\w}R^\top R_d\w_d-R^\top R_d\dot\w_d\big)\ },
+\boxed{\ \tauv_B=J\big(-k_R\ee_R-K_\omega\ee_\omega\big)+\w\times J\w-J\big(\hatx{\w}R^\top R_d\w_d-R^\top R_d\dot\w_d\big)\ },
 \end{equation}
-where $\hatx{\w_d}=R_d^\top\dot R_d$. Since $R_d$ is determined by $R_r$ and $\f_r$, $\w_d$ and $\dot\w_d$ can be obtained analytically from the reference ($R_r$, $\mathbf a_r$, $\dot{\mathbf a}_r$) or by numerical differentiation of $R_d$.
+written in inertia-normalized form with a scalar $k_R>0$ (s$^{-2}$) and a diagonal positive definite $K_\omega$ (s$^{-1}$, extreme entries $\underline K_\omega,\bar K_\omega$), matching the implemented gains $K_R=k_RI$ and $K_\omega$; here $\hatx{\w_d}=R_d^\top\dot R_d$. Since $R_d$ is determined by $R_r$ and $\f_r$, $\w_d$ and $\dot\w_d$ can be obtained analytically from the reference ($R_r$, $\mathbf a_r$, $\dot{\mathbf a}_r$) or by numerical differentiation of $R_d$.
 
 \paragraph{Implemented simplification.} The flight firmware uses
 \begin{equation}
 \tauv_B^{\mathrm{imp}}=-J\big(K_R\ee_R+K_\omega\w\big),
 \end{equation}
-i.e., (i) the gyroscopic term $\w\times J\w$ is not compensated; (ii) no angular-velocity or angular-acceleration feedforward is used, $\w_d=\dot\w_d=\mathbf 0$; (iii) the gains are $JK_R$, $JK_\omega$ with diagonal $K_R,K_\omega$, normalized by $\tau_{\max}$ and saturated to $[-1,1]$. The analysis below treats the full law as the nominal system and (i)--(ii) as perturbations (Corollary~\ref{cor:robust}).
+with $K_R=k_RI$ ($k_R=50$) and $K_\omega=\diag(15,15,8)$, the same gain structure as the full law. The differences are: (i) the gyroscopic term $\w\times J\w$ is not compensated; (ii) no angular-velocity or angular-acceleration feedforward is used, $\w_d=\dot\w_d=\mathbf 0$; (iii) the controller uses its inertia estimate $J_{\rm ctrl}$ (Section~\ref{sec:params}), so $J$ does not cancel exactly when it differs from the true inertia; the torque is normalized by $\tau_{\max}$ and saturated to $[-1,1]$. The analysis below treats the full law as the nominal system and (i)--(iii) as perturbations (Corollary~\ref{cor:robust}).
 
 %--------------------------------------------------------------------------
 \subsection{Stability analysis}
@@ -405,7 +405,7 @@ i.e., (i) the gyroscopic term $\w\times J\w$ is not compensated; (ii) no angular
 \end{equation}
 \begin{equation}\label{eq:E2}
 \dot\ee_R=\tfrac12\big(\tr(R^\top R_d)I-R^\top R_d\big)\ee_\omega,\qquad
-J\dot\ee_\omega=-k_R\ee_R-k_\omega\ee_\omega .
+\dot\ee_\omega=-k_R\ee_R-K_\omega\ee_\omega .
 \end{equation}
 Because the force is projected with the measured attitude, \eqref{eq:E1} and \eqref{eq:E2} are fully decoupled.
 
@@ -413,7 +413,7 @@ Because the force is projected with the measured attitude, \eqref{eq:E1} and \eq
 \begin{equation}
 \ee_\xi=\bm\xi-\bm\xi_d=\begin{bmatrix}R^\top(\vv-\vv_r)\\ \w-R^\top R_d\w_d\end{bmatrix}=\begin{bmatrix}-R^\top\ee_v\\ \ee_\omega\end{bmatrix}\in\mathbb R^6 .
 \end{equation}
-Its angular part is $\ee_\omega$; its translational part is $\ee_v$ rotated into the body frame with the opposite sign (errors here are reference minus actual, whereas $\ee_\xi$ is actual minus desired). Hence $\|\ee_\xi\|^2=\|\ee_v\|^2+\|\ee_\omega\|^2$, and the error kinetic energy $\tfrac12\ee_\xi^\top\diag(I_3,J)\,\ee_\xi=\tfrac12\|\ee_v\|^2+\tfrac12\ee_\omega^\top J\ee_\omega$ (translation normalized per unit mass) is exactly the kinetic part of $\mathcal V$ in Theorem~\ref{thm:local}. The analysis keeps the world-frame $\ee_v$, in which the translational error is decoupled from the attitude.
+Its angular part is $\ee_\omega$; its translational part is $\ee_v$ rotated into the body frame with the opposite sign (errors here are reference minus actual, whereas $\ee_\xi$ is actual minus desired). Hence $\|\ee_\xi\|^2=\|\ee_v\|^2+\|\ee_\omega\|^2$, and the error kinetic energy is $\tfrac12\ee_\xi^\top\diag(mI_3,J)\,\ee_\xi$; normalized by mass and inertia, as in Theorem~\ref{thm:local}, it becomes $\tfrac12\|\ee_\xi\|^2=\tfrac12\|\ee_v\|^2+\tfrac12\|\ee_\omega\|^2$, the kinetic part of $\mathcal V$. The analysis keeps the world-frame $\ee_v$, in which the translational error is decoupled from the attitude.
 
 \begin{assumption}[Reference]\label{as:ref}
 $\p_r,\vv_r,\mathbf a_r,\dot{\mathbf a}_r$ are bounded; $R_d(t)$ is piecewise continuously differentiable with $\|\w_d\|\le\bar\omega_d$ and $\|\dot\w_d\|\le\bar{\dot\omega}_d$.
@@ -459,17 +459,17 @@ $\angle(R\ee_3,\f_d)\le\angle(R\ee_3,R_d\ee_3)+\angle(R_d\ee_3,\f_r)+\angle(\f_r
 Under Assumptions~\ref{as:ref}--\ref{as:par}, consider the full control law \eqref{eq:force}, \eqref{eq:torque} with the allocation of Section~\ref{sec:ca}. Choose
 \begin{equation}
 0<c_1<\min\Big\{\sqrt{\underline k_p},\ \frac{4\underline k_p\underline k_v}{4\underline k_p+\bar k_v^2}\Big\},\qquad
-0<c_2<\min\Big\{k_\omega,\ \frac{4k_\omega k_R\lambda_{\min}(J)^2}{k_\omega^2\lambda_{\max}(J)+4k_R\lambda_{\min}(J)^2},\ \sqrt{k_R\lambda_{\min}(J)}\Big\},
+0<c_2<\min\Big\{\sqrt{k_R},\ \frac{4k_R\underline K_\omega}{4k_R+\bar K_\omega^2}\Big\},
 \end{equation}
 where $\underline k_p,\bar k_p,\underline k_v,\bar k_v$ are the extreme diagonal entries of $K_p,K_v$, and let
 \begin{equation}
 \mathcal V=\underbrace{\tfrac12\ee_p^\top K_p\ee_p+\tfrac12\|\ee_v\|^2+c_1\ee_p^\top\ee_v}_{\mathcal V_1}
-+\underbrace{\tfrac12\ee_\omega^\top J\ee_\omega+k_R\Psi(R,R_d)+c_2\ee_R^\top\ee_\omega}_{\mathcal V_2}.
++\underbrace{\tfrac12\|\ee_\omega\|^2+k_R\Psi(R,R_d)+c_2\ee_R^\top\ee_\omega}_{\mathcal V_2}.
 \end{equation}
 If $\mathcal L_\nu=\{\mathcal V\le\nu\}\subset\Omega$ and
 \begin{equation}\label{eq:lee}
 \Psi(R(0),R_d(0))<\psi_2<2,\qquad
-\|\ee_\omega(0)\|^2<\frac{2k_R}{\lambda_{\max}(J)}\big(\psi_2-\Psi(R(0),R_d(0))\big),
+\|\ee_\omega(0)\|^2<2k_R\big(\psi_2-\Psi(R(0),R_d(0))\big),
 \end{equation}
 then $\mathcal L_\nu$ is positively invariant and the zero equilibrium $(\ee_p,\ee_v,\ee_R,\ee_\omega)=\mathbf 0$ is exponentially stable with a region of attraction containing $\mathcal L_\nu$.
 \end{theorem}
@@ -481,14 +481,18 @@ W_1=\begin{bmatrix}c_1\underline k_p&-\tfrac{c_1\bar k_v}{2}\\ -\tfrac{c_1\bar k
 \end{equation}
 and $\z_1^\top M_{11}\z_1\le\mathcal V_1\le\z_1^\top M_{12}\z_1$ with
 $M_{11}=\tfrac12\begin{bsmallmatrix}\underline k_p&-c_1\\-c_1&1\end{bsmallmatrix}$, $M_{12}=\tfrac12\begin{bsmallmatrix}\bar k_p&c_1\\c_1&1\end{bsmallmatrix}$.
-For attitude (Lee et al., 2010, Prop.~1), for $\Psi<\psi_2$,
+For attitude (normalized form of Lee et al., 2010, Prop.~1), $\dot\Psi=\ee_R^\top\ee_\omega$, $\dot\ee_R=E\ee_\omega$ with $\|E\|\le1$, and \eqref{eq:E2} give
+\begin{equation}
+\dot{\mathcal V}_2=-\ee_\omega^\top K_\omega\ee_\omega+c_2\ee_\omega^\top E^\top\ee_\omega-c_2k_R\|\ee_R\|^2-c_2\ee_R^\top K_\omega\ee_\omega ,
+\end{equation}
+and $\|\ee_R\|^2=\Psi(2-\Psi)$ gives $\tfrac12\|\ee_R\|^2\le\Psi\le\|\ee_R\|^2/(2-\psi_2)$ for $\Psi\le\psi_2<2$; hence
 \begin{equation}
 \z_2^\top M_{21}\z_2\le\mathcal V_2\le\z_2^\top M_{22}\z_2,\qquad \dot{\mathcal V}_2\le-\z_2^\top W_2\z_2,
 \end{equation}
 \begin{equation}
-M_{21}=\tfrac12\begin{bmatrix}k_R&-c_2\\-c_2&\lambda_{\min}(J)\end{bmatrix},\quad
-M_{22}=\tfrac12\begin{bmatrix}\frac{2k_R}{2-\psi_2}&c_2\\c_2&\lambda_{\max}(J)\end{bmatrix},\quad
-W_2=\begin{bmatrix}\frac{c_2k_R}{\lambda_{\max}(J)}&-\frac{c_2k_\omega}{2\lambda_{\min}(J)}\\-\frac{c_2k_\omega}{2\lambda_{\min}(J)}&k_\omega-c_2\end{bmatrix}.
+M_{21}=\tfrac12\begin{bmatrix}k_R&-c_2\\-c_2&1\end{bmatrix},\quad
+M_{22}=\tfrac12\begin{bmatrix}\frac{2k_R}{2-\psi_2}&c_2\\c_2&1\end{bmatrix},\quad
+W_2=\begin{bmatrix}c_2k_R&-\frac{c_2\bar K_\omega}{2}\\-\frac{c_2\bar K_\omega}{2}&\underline K_\omega-c_2\end{bmatrix}.
 \end{equation}
 The bounds on $c_1,c_2$ make all these matrices positive definite. With $\z=[\z_1;\z_2]$,
 $\underline\mu\|\z\|^2\le\mathcal V\le\bar\mu\|\z\|^2$ and $\dot{\mathcal V}\le-\lambda_W\|\z\|^2$, where $\underline\mu$ ($\bar\mu$) is the smallest (largest) eigenvalue of $M_{11},M_{21}$ ($M_{12},M_{22}$) and $\lambda_W=\min(\lambda_{\min}(W_1),\lambda_{\min}(W_2))$. Since $\dot{\mathcal V}<0$, $\mathcal L_\nu$ is positively invariant, trajectories remain in $\Omega$, Lemma~\ref{lem:feasible} keeps holding, and
@@ -500,26 +504,31 @@ $\underline\mu\|\z\|^2\le\mathcal V\le\bar\mu\|\z\|^2$ and $\dot{\mathcal V}\le-
 \begin{corollary}[Robustness to the implemented law]\label{cor:robust}
 Write $\tauv_B^{\mathrm{imp}}=\tauv_B-\bm\Delta$ with
 \begin{equation}
-\bm\Delta=\underbrace{\w\times J\w}_{\Delta_1}\ \underbrace{-J\big(\hatx{\w}R^\top R_d\w_d-R^\top R_d\dot\w_d\big)}_{\Delta_2}\ \underbrace{+\,k_\omega R^\top R_d\w_d}_{\Delta_3},
+\bm\Delta=\underbrace{\w\times J\w}_{\Delta_1}\ \underbrace{-J\big(\hatx{\w}R^\top R_d\w_d-R^\top R_d\dot\w_d\big)}_{\Delta_2}\ \underbrace{+\,JK_\omega R^\top R_d\w_d}_{\Delta_3}\ \underbrace{+\,(J_{\rm ctrl}-J)\big(k_R\ee_R+K_\omega\w\big)}_{\Delta_4},
 \end{equation}
-so that $J\dot\ee_\omega=-k_R\ee_R-k_\omega\ee_\omega-\bm\Delta$. Since $\|\Delta_1\|\le\lambda_{\max}(J)\|\w\|^2$, there exist $\gamma_1,\gamma_0\ge0$ with $\|J^{-1}\bm\Delta\|\le\gamma_1\|\z\|^2+\gamma_0$ and $\gamma_0=O(\bar\omega_d+\bar{\dot\omega}_d)$. With $\|\partial\mathcal V_2/\partial\ee_\omega\|\le\kappa\|\z\|$,
+where $\Delta_4$ is the controller inertia error, so that $\dot\ee_\omega=-k_R\ee_R-K_\omega\ee_\omega-J^{-1}\bm\Delta$. Since $\|\Delta_1\|\le\lambda_{\max}(J)\|\w\|^2$, there exist $\gamma_1,\gamma_\ell,\gamma_0\ge0$ with
 \begin{equation}
-\dot{\mathcal V}\le-\lambda_W\|\z\|^2+\kappa\gamma_1\|\z\|^3+\kappa\gamma_0\|\z\|.
+\|J^{-1}\bm\Delta\|\le\gamma_1\|\z\|^2+\gamma_\ell\|\z\|+\gamma_0,\qquad \gamma_\ell=O\big(\|J^{-1}(J_{\rm ctrl}-J)\|(k_R+\bar K_\omega)\big),\quad \gamma_0=O(\bar\omega_d+\bar{\dot\omega}_d).
 \end{equation}
-(a) If $R_d$ is constant ($\gamma_0=0$), the origin remains locally exponentially stable for $\|\z\|<\lambda_W/(\kappa\gamma_1)$ with $\mathcal L_\nu\subset\Omega$; the gyroscopic term only shrinks the region of attraction.
+With $\|\partial\mathcal V_2/\partial\ee_\omega\|\le\kappa\|\z\|$,
+\begin{equation}
+\dot{\mathcal V}\le-(\lambda_W-\kappa\gamma_\ell)\|\z\|^2+\kappa\gamma_1\|\z\|^3+\kappa\gamma_0\|\z\|,
+\end{equation}
+which requires $\kappa\gamma_\ell<\lambda_W$ (a small enough inertia error); let $\lambda_W'=\lambda_W-\kappa\gamma_\ell$.
+(a) If $R_d$ is constant ($\gamma_0=0$), the origin remains locally exponentially stable for $\|\z\|<\lambda_W'/(\kappa\gamma_1)$ with $\mathcal L_\nu\subset\Omega$; the gyroscopic term and the inertia error only shrink the region of attraction.
 (b) If $R_d$ varies ($\gamma_0>0$) and $\gamma_0$ is small enough that the bound below lies inside the region of attraction and $\Omega$, the errors are uniformly ultimately bounded,
 \begin{equation}
-\limsup_{t\to\infty}\|\z(t)\|\le\sqrt{\frac{\bar\mu}{\underline\mu}}\,\frac{\kappa\gamma_0}{\vartheta\lambda_W},\qquad\vartheta\in(0,1),
+\limsup_{t\to\infty}\|\z(t)\|\le\sqrt{\frac{\bar\mu}{\underline\mu}}\,\frac{\kappa\gamma_0}{\vartheta\lambda_W'},\qquad\vartheta\in(0,1),
 \end{equation}
 by the vanishing and nonvanishing perturbation results of Khalil (\emph{Nonlinear Systems}, Lemmas~9.1--9.2, Theorem~4.18).
 \end{corollary}
 
-\begin{remark}[Implemented gain structure]
-The implemented gains $JK_R$, $JK_\omega$ are diagonal but not scalar, whereas the $\Psi$-based argument of Theorem~\ref{thm:local} requires a scalar $k_R$. For diagonal gains, linearizing \eqref{eq:E2} at the origin gives $J\dot\ee_\omega=-JK_R\ee_R-JK_\omega\ee_\omega$, $\dot\ee_R=\ee_\omega$, i.e., decoupled second-order systems with positive gains, hence local exponential stability. A large-region result can be retained with the weighted error function $\Psi_G=\tfrac12\tr\big(G(I-R_d^\top R)\big)$.
+\begin{remark}[Gain structure]
+Theorem~\ref{thm:local} uses the inertia-normalized form, which matches the implemented gains $K_R=50I$ and $K_\omega=\diag(15,15,8)$ directly: $J$ cancels in the closed loop and $K_\omega$ may differ per axis, while the $\Psi$-based argument requires $K_R=k_RI$ to be scalar. Expressed as torque gains, $JK_R=\diag(1.90,2.10,3.55)$~N\,m/rad (Section~\ref{sec:params}) is not scalar, so the physical-scalar form with Lyapunov function $\tfrac12\ee_\omega^\top J\ee_\omega+k_R\Psi$ does not apply. If $K_R$ must also differ per axis, the weighted error function $\Psi_G=\tfrac12\tr\big(G(I-R_d^\top R)\big)$ or a linearization at the origin (decoupled second-order systems with positive gains) gives local exponential stability. The mismatch between the controller inertia $J_{\rm ctrl}$ and the true inertia (flight-log identification gives about $\diag(0.029,0.038,0.066)$~kg\,m$^2$) is handled by $\Delta_4$ in Corollary~\ref{cor:robust}.
 \end{remark}
 
 \begin{remark}[Measured perturbation size]
-From flight logs (30$^\circ$ cone and roll/pitch-forward), $J\approx\diag(0.038,0.042,0.071)$\,kg\,m$^2$; the 99th percentile of $\|\Delta_1\|$ is about $0.003$\,Nm (maximum $0.016$\,Nm), below 2\% of the commanded torque (99th percentile $0.36$--$0.99$\,Nm). $\Delta_2$ is estimated at the $10^{-2}$\,Nm level. $\Delta_3=k_\omega R^\top R_d\w_d$ is estimated to reach the $0.2$\,Nm level when tracking fast attitude references and is the main source of attitude lag, which is compensated in the experiments by a per-axis lead in the trajectory planner.
+From flight logs (30$^\circ$ cone and roll/pitch-forward) with the controller inertia $J_{\rm ctrl}=\diag(0.038,0.042,0.071)$\,kg\,m$^2$, the 99th percentile of $\|\Delta_1\|$ is about $0.003$\,Nm (maximum $0.016$\,Nm), below 2\% of the commanded torque (99th percentile $0.36$--$0.99$\,Nm). $\Delta_2$ is estimated at the $10^{-2}$\,Nm level. $\Delta_3=JK_\omega R^\top R_d\w_d$ is estimated to reach the $0.2$\,Nm level when tracking fast attitude references and is the main source of attitude lag, which is compensated in the experiments by a per-axis lead in the trajectory planner. For $\Delta_4$, the identified inertia (about $\diag(0.029,0.038,0.066)$) implies a relative error of about 30\% about the roll axis.
 \end{remark}
 
 \begin{remark}[Behavior under saturation]\label{rem:sat}
@@ -675,7 +684,7 @@ with
 \F_B=F_{\max}\,\mathrm{Sat}\Big(\tfrac{1}{F_{\max}}R^\top\f_d\Big),
 \end{equation}
 \begin{equation}
-\tauv_B=-k_R\ee_R-k_\omega\ee_\omega+\w\times J\w-J\big(\hatx{\w}R^\top R_d\w_d-R^\top R_d\dot\w_d\big),
+\tauv_B=J\big(-k_R\ee_R-K_\omega\ee_\omega\big)+\w\times J\w-J\big(\hatx{\w}R^\top R_d\w_d-R^\top R_d\dot\w_d\big),
 \end{equation}
 where $R_d$ is given by the attitude constraint regulator; the implementation uses $\tauv_B^{\mathrm{imp}}=-J(K_R\ee_R+K_\omega\w)$.
 
@@ -692,7 +701,7 @@ When the request is attainable, $\uu_d=\uu_r$ and $s=1$, i.e.\ $M\f=\uu_r$ (Prop
 \dot\ee_p&=\ee_v,\qquad
 m\dot\ee_v=-m\big(K_p\ee_p+K_v\ee_v\big)-\bm\gamma-\mathbf f_{\mathrm{ext}},\\
 \dot\ee_R&=\tfrac12\big(\tr(R^\top R_d)I-R^\top R_d\big)\ee_\omega,\qquad
-J\dot\ee_\omega=-k_R\ee_R-k_\omega\ee_\omega-\bm\delta_\tau-\bm\Delta+\tauv_{\mathrm{ext}}
+\dot\ee_\omega=-k_R\ee_R-K_\omega\ee_\omega-J^{-1}\big(\bm\delta_\tau+\bm\Delta-\tauv_{\mathrm{ext}}\big)
 \end{aligned}}
 \end{equation}
 \begin{table}[ht]

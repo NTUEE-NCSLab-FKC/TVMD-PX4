@@ -152,7 +152,7 @@ $$
 G\,\dot{\boldsymbol\xi}=C(\boldsymbol\xi)\,\boldsymbol\xi+M\mathbf f+\mathbf g_B+\mathbf w_{\mathrm{ext}},\qquad
 \mathbf w_{\mathrm{ext}}=\begin{bmatrix}R^\top\mathbf f_{\mathrm{ext}}\\\boldsymbol\tau_{\mathrm{ext}}\end{bmatrix}.
 $$
-因為 $M$ 列滿秩，任何 $\mathbf w_{\mathrm{ext}}$ 都落在致動輸入的範圍內（matched disturbance），只要所需的補償力旋量仍在可達集合內，就能以 $\mathbf u=-\mathbf w_{\mathrm{ext}}+\cdots$ 完全抵消；超出可達集合時則由第 2 章的飽和與姿態約束調節器處理。代入第 2 章的閉迴路，(E1) 變為 $\dot{\mathbf e}_v=-K_p\mathbf e_p-K_v\mathbf e_v-\mathbf f_{\mathrm{ext}}/m$，(E2) 變為 $J\dot{\mathbf e}_\omega=-k_R\mathbf e_R-k_\omega\mathbf e_\omega+\boldsymbol\tau_{\mathrm{ext}}$；有界的擾動使誤差一致最終有界，與 Corollary 1 的處理相同。
+因為 $M$ 列滿秩，任何 $\mathbf w_{\mathrm{ext}}$ 都落在致動輸入的範圍內（matched disturbance），只要所需的補償力旋量仍在可達集合內，就能以 $\mathbf u=-\mathbf w_{\mathrm{ext}}+\cdots$ 完全抵消；超出可達集合時則由第 2 章的飽和與姿態約束調節器處理。代入第 2 章的閉迴路，(E1) 變為 $\dot{\mathbf e}_v=-K_p\mathbf e_p-K_v\mathbf e_v-\mathbf f_{\mathrm{ext}}/m$，(E2) 變為 $\dot{\mathbf e}_\omega=-k_R\mathbf e_R-K_\omega\mathbf e_\omega+J^{-1}\boldsymbol\tau_{\mathrm{ext}}$；有界的擾動使誤差一致最終有界，與 Corollary 1 的處理相同。
 
 ### 1.6 可達力空間（AFS）：橢圓錐近似
 **單一推力器的精確可行集**（在 $\mathcal F_{\mathcal B_i}$，由 (1.3)）：
@@ -355,15 +355,15 @@ $$
 \mathbf e_\omega=\boldsymbol\omega-R^\top R_d\,\boldsymbol\omega_d,
 $$
 $$
-\boxed{\ \boldsymbol\tau_B=-k_R\mathbf e_R-k_\omega\mathbf e_\omega+\boldsymbol\omega\times J\boldsymbol\omega-J\big([\boldsymbol\omega]_\times R^\top R_d\boldsymbol\omega_d-R^\top R_d\dot{\boldsymbol\omega}_d\big)\ },
+\boxed{\ \boldsymbol\tau_B=J\big(-k_R\mathbf e_R-K_\omega\mathbf e_\omega\big)+\boldsymbol\omega\times J\boldsymbol\omega-J\big([\boldsymbol\omega]_\times R^\top R_d\boldsymbol\omega_d-R^\top R_d\dot{\boldsymbol\omega}_d\big)\ },
 $$
-其中 $[\boldsymbol\omega_d]_\times=R_d^\top\dot R_d$。$R_d$ 由參考姿態 $R_r$ 與名目力 $\mathbf f_r$ 經 2.2.1 決定，所以 $\boldsymbol\omega_d$、$\dot{\boldsymbol\omega}_d$ 可由參考軌跡的解析式（$R_r$、$\mathbf a_r$、$\dot{\mathbf a}_r$）或對 $R_d$ 數值微分求得。
+此為以慣量正規化的形式：$k_R>0$ 為純量（單位 s⁻²），$K_\omega$ 為對角正定矩陣（單位 s⁻¹，$\underline K_\omega,\bar K_\omega$ 為其最小、最大元素），與實作的增益 $K_R=k_RI$、$K_\omega$ 相同。其中 $[\boldsymbol\omega_d]_\times=R_d^\top\dot R_d$。$R_d$ 由參考姿態 $R_r$ 與名目力 $\mathbf f_r$ 經 2.2.1 決定，所以 $\boldsymbol\omega_d$、$\dot{\boldsymbol\omega}_d$ 可由參考軌跡的解析式（$R_r$、$\mathbf a_r$、$\dot{\mathbf a}_r$）或對 $R_d$ 數值微分求得。
 
 **實作的簡化：** 飛行韌體使用
 $$
 \boldsymbol\tau_B^{\mathrm{imp}}=-J\big(K_R\mathbf e_R+K_\omega\boldsymbol\omega\big),
 $$
-即 (i) 未補償陀螺項 $\boldsymbol\omega\times J\boldsymbol\omega$；(ii) 未使用角速度與角加速度前饋，$\boldsymbol\omega_d=\dot{\boldsymbol\omega}_d=\mathbf 0$；(iii) 增益為 $JK_R$、$JK_\omega$（$K_R,K_\omega$ 為對角矩陣），並以 $\tau_{\max}$ 正規化、限幅於 $[-1,1]$。以下的分析以完整控制律為標稱系統，再於 Corollary 1 將 (i)、(ii) 視為擾動。
+其中 $K_R=k_RI$（$k_R=50$）、$K_\omega=\mathrm{diag}(15,15,8)$，與完整控制律的增益形式相同。差別為 (i) 未補償陀螺項 $\boldsymbol\omega\times J\boldsymbol\omega$；(ii) 未使用角速度與角加速度前饋，$\boldsymbol\omega_d=\dot{\boldsymbol\omega}_d=\mathbf 0$；(iii) 使用控制器估計的慣量 $J_{\rm ctrl}$（1.8），與實際慣量不同時 $J$ 無法完全相消；並以 $\tau_{\max}$ 正規化、限幅於 $[-1,1]$。以下的分析以完整控制律為標稱系統，再於 Corollary 1 將 (i)–(iii) 視為擾動。
 
 ### 2.3 穩定性分析
 
@@ -373,7 +373,7 @@ $$
 $$
 $$
 \dot{\mathbf e}_R=\tfrac12\big(\operatorname{tr}(R^\top R_d)I-R^\top R_d\big)\mathbf e_\omega,\qquad
-J\dot{\mathbf e}_\omega=-k_R\mathbf e_R-k_\omega\mathbf e_\omega. \tag{E2}
+\dot{\mathbf e}_\omega=-k_R\mathbf e_R-K_\omega\mathbf e_\omega. \tag{E2}
 $$
 因為力以**量測姿態** $R$ 投影（2.1.2），平移誤差 (E1) 與姿態誤差 (E2) 完全解耦。
 
@@ -381,7 +381,7 @@ $$
 $$
 \mathbf e_\xi=\boldsymbol\xi-\boldsymbol\xi_d=\begin{bmatrix}R^\top(\mathbf v-\mathbf v_r)\\ \boldsymbol\omega-R^\top R_d\boldsymbol\omega_d\end{bmatrix}=\begin{bmatrix}-R^\top\mathbf e_v\\ \mathbf e_\omega\end{bmatrix}\in\mathbb R^6 .
 $$
-角速度部分即 $\mathbf e_\omega$；平移部分為 $\mathbf e_v$ 轉到機體座標並反號（本文誤差採「參考減實際」，$\mathbf e_\xi$ 採「實際減期望」），故 $\|\mathbf e_\xi\|^2=\|\mathbf e_v\|^2+\|\mathbf e_\omega\|^2$，誤差動能可寫成 $\tfrac12\mathbf e_\xi^\top\mathrm{diag}(I_3,J)\,\mathbf e_\xi=\tfrac12\|\mathbf e_v\|^2+\tfrac12\mathbf e_\omega^\top J\mathbf e_\omega$（平移以單位質量正規化），即 Theorem 1 中 $\mathcal V$ 的動能部分。分析仍以世界座標的 $\mathbf e_v$ 進行，使平移誤差與姿態解耦。
+角速度部分即 $\mathbf e_\omega$；平移部分為 $\mathbf e_v$ 轉到機體座標並反號（本文誤差採「參考減實際」，$\mathbf e_\xi$ 採「實際減期望」），故 $\|\mathbf e_\xi\|^2=\|\mathbf e_v\|^2+\|\mathbf e_\omega\|^2$，誤差動能為 $\tfrac12\mathbf e_\xi^\top\mathrm{diag}(mI_3,J)\,\mathbf e_\xi$；Theorem 1 以質量與慣量正規化，對應 $\tfrac12\|\mathbf e_\xi\|^2=\tfrac12\|\mathbf e_v\|^2+\tfrac12\|\mathbf e_\omega\|^2$，即 $\mathcal V$ 的動能部分。分析仍以世界座標的 $\mathbf e_v$ 進行，使平移誤差與姿態解耦。
 
 **Assumption 1（參考訊號）：** $\mathbf p_r,\mathbf v_r,\mathbf a_r,\dot{\mathbf a}_r$ 有界；$R_d(t)$ 分段連續可微，$\|\boldsymbol\omega_d\|\le\bar\omega_d$、$\|\dot{\boldsymbol\omega}_d\|\le\bar{\dot\omega}_d$。
 
@@ -417,16 +417,16 @@ $\angle(R\mathbf e_3,\mathbf f_d)\le\angle(R\mathbf e_3,R_d\mathbf e_3)+\angle(R
 **Theorem 1（指數穩定）：** 在 Assumptions 1–3 下，考慮完整控制律（2.1.1、2.2.2）與第 3 章的控制分配。選擇
 $$
 0<c_1<\min\Big\{\sqrt{\underline k_p},\ \frac{4\underline k_p\underline k_v}{4\underline k_p+\bar k_v^2}\Big\},\qquad
-0<c_2<\min\Big\{k_\omega,\ \frac{4k_\omega k_R\lambda_{\min}(J)^2}{k_\omega^2\lambda_{\max}(J)+4k_R\lambda_{\min}(J)^2},\ \sqrt{k_R\lambda_{\min}(J)}\Big\},
+0<c_2<\min\Big\{\sqrt{k_R},\ \frac{4k_R\underline K_\omega}{4k_R+\bar K_\omega^2}\Big\},
 $$
 （$\underline k_p,\underline k_v,\bar k_v$ 為 $K_p,K_v$ 對角元素的最小、最大值），並令
 $$
 \mathcal V=\underbrace{\tfrac12\mathbf e_p^\top K_p\mathbf e_p+\tfrac12\|\mathbf e_v\|^2+c_1\mathbf e_p^\top\mathbf e_v}_{\mathcal V_1}
-+\underbrace{\tfrac12\mathbf e_\omega^\top J\mathbf e_\omega+k_R\Psi(R,R_d)+c_2\mathbf e_R^\top\mathbf e_\omega}_{\mathcal V_2}.
++\underbrace{\tfrac12\|\mathbf e_\omega\|^2+k_R\Psi(R,R_d)+c_2\mathbf e_R^\top\mathbf e_\omega}_{\mathcal V_2}.
 $$
 若 $\mathcal L_\nu=\{\mathcal V\le\nu\}\subset\Omega$，且初始條件滿足
 $$
-\Psi\big(R(0),R_d(0)\big)<\psi_2<2,\qquad \|\mathbf e_\omega(0)\|^2<\frac{2k_R}{\lambda_{\max}(J)}\big(\psi_2-\Psi(R(0),R_d(0))\big),
+\Psi\big(R(0),R_d(0)\big)<\psi_2<2,\qquad \|\mathbf e_\omega(0)\|^2<2k_R\big(\psi_2-\Psi(R(0),R_d(0))\big),
 $$
 則 $\mathcal L_\nu$ 為正不變集合，且誤差的零平衡點 $(\mathbf e_p,\mathbf e_v,\mathbf e_R,\mathbf e_\omega)=\mathbf 0$ 為指數穩定，吸引域包含 $\mathcal L_\nu$。
 
@@ -441,14 +441,18 @@ $$
 且 $\mathbf z_1^\top M_{11}\mathbf z_1\le\mathcal V_1\le\mathbf z_1^\top M_{12}\mathbf z_1$，
 $M_{11}=\tfrac12\begin{bmatrix}\underline k_p&-c_1\\-c_1&1\end{bmatrix}$、$M_{12}=\tfrac12\begin{bmatrix}\bar k_p&c_1\\c_1&1\end{bmatrix}$。
 
-姿態部分（Lee et al. 2010, Proposition 1）：在 $\Psi<\psi_2$ 時
+姿態部分（Lee et al. 2010, Proposition 1 的正規化形式）：由 $\dot\Psi=\mathbf e_R^\top\mathbf e_\omega$、$\dot{\mathbf e}_R=E\mathbf e_\omega$（$\|E\|\le1$）與 (E2)，
+$$
+\dot{\mathcal V}_2=-\mathbf e_\omega^\top K_\omega\mathbf e_\omega+c_2\mathbf e_\omega^\top E^\top\mathbf e_\omega-c_2k_R\|\mathbf e_R\|^2-c_2\mathbf e_R^\top K_\omega\mathbf e_\omega ;
+$$
+又 $\|\mathbf e_R\|^2=\Psi(2-\Psi)$，故在 $\Psi\le\psi_2<2$ 時 $\tfrac12\|\mathbf e_R\|^2\le\Psi\le\|\mathbf e_R\|^2/(2-\psi_2)$，得
 $$
 \mathbf z_2^\top M_{21}\mathbf z_2\le\mathcal V_2\le\mathbf z_2^\top M_{22}\mathbf z_2,\qquad \dot{\mathcal V}_2\le-\mathbf z_2^\top W_2\mathbf z_2,
 $$
 $$
-M_{21}=\tfrac12\begin{bmatrix}k_R&-c_2\\-c_2&\lambda_{\min}(J)\end{bmatrix},\quad
-M_{22}=\tfrac12\begin{bmatrix}\tfrac{2k_R}{2-\psi_2}&c_2\\c_2&\lambda_{\max}(J)\end{bmatrix},\quad
-W_2=\begin{bmatrix}\tfrac{c_2k_R}{\lambda_{\max}(J)}&-\tfrac{c_2k_\omega}{2\lambda_{\min}(J)}\\-\tfrac{c_2k_\omega}{2\lambda_{\min}(J)}&k_\omega-c_2\end{bmatrix}.
+M_{21}=\tfrac12\begin{bmatrix}k_R&-c_2\\-c_2&1\end{bmatrix},\quad
+M_{22}=\tfrac12\begin{bmatrix}\tfrac{2k_R}{2-\psi_2}&c_2\\c_2&1\end{bmatrix},\quad
+W_2=\begin{bmatrix}c_2k_R&-\tfrac{c_2\bar K_\omega}{2}\\-\tfrac{c_2\bar K_\omega}{2}&\underline K_\omega-c_2\end{bmatrix}.
 $$
 上述 $c_1,c_2$ 使 $M_{11},M_{12},M_{21},M_{22},W_1,W_2$ 皆正定。令 $\mathbf z=[\mathbf z_1;\mathbf z_2]$，則
 $$
@@ -463,23 +467,28 @@ $$
 $$
 \boldsymbol\Delta=\underbrace{\boldsymbol\omega\times J\boldsymbol\omega}_{\Delta_1}
 \ \underbrace{-\,J\big([\boldsymbol\omega]_\times R^\top R_d\boldsymbol\omega_d-R^\top R_d\dot{\boldsymbol\omega}_d\big)}_{\Delta_2}
-\ \underbrace{+\,k_\omega R^\top R_d\boldsymbol\omega_d}_{\Delta_3},
+\ \underbrace{+\,JK_\omega R^\top R_d\boldsymbol\omega_d}_{\Delta_3}
+\ \underbrace{+\,(J_{\rm ctrl}-J)\big(k_R\mathbf e_R+K_\omega\boldsymbol\omega\big)}_{\Delta_4},
 $$
-閉迴路變為 $J\dot{\mathbf e}_\omega=-k_R\mathbf e_R-k_\omega\mathbf e_\omega-\boldsymbol\Delta$。由
-$\|\Delta_1\|\le\lambda_{\max}(J)\|\boldsymbol\omega\|^2$，存在 $\gamma_1,\gamma_0\ge0$ 使 $\|J^{-1}\boldsymbol\Delta\|\le\gamma_1\|\mathbf z\|^2+\gamma_0$，且 $\gamma_0=O(\bar\omega_d+\bar{\dot\omega}_d)$。令 $\kappa$ 滿足 $\|\partial\mathcal V_2/\partial\mathbf e_\omega\|\le\kappa\|\mathbf z\|$，則
+其中 $\Delta_4$ 為控制器慣量誤差。閉迴路變為 $\dot{\mathbf e}_\omega=-k_R\mathbf e_R-K_\omega\mathbf e_\omega-J^{-1}\boldsymbol\Delta$。由 $\|\Delta_1\|\le\lambda_{\max}(J)\|\boldsymbol\omega\|^2$，存在 $\gamma_1,\gamma_\ell,\gamma_0\ge0$ 使
 $$
-\dot{\mathcal V}\le-\lambda_W\|\mathbf z\|^2+\kappa\gamma_1\|\mathbf z\|^3+\kappa\gamma_0\|\mathbf z\|.
+\|J^{-1}\boldsymbol\Delta\|\le\gamma_1\|\mathbf z\|^2+\gamma_\ell\|\mathbf z\|+\gamma_0,\qquad \gamma_\ell=O\big(\|J^{-1}(J_{\rm ctrl}-J)\|(k_R+\bar K_\omega)\big),\quad \gamma_0=O(\bar\omega_d+\bar{\dot\omega}_d).
 $$
-(a) **$R_d$ 為常數（$\gamma_0=0$）：** 在 $\|\mathbf z\|<\lambda_W/(\kappa\gamma_1)$ 且 $\mathcal L_\nu\subset\Omega$ 的範圍內，零平衡點仍為局部指數穩定；陀螺項只縮小吸引域。
+令 $\kappa$ 滿足 $\|\partial\mathcal V_2/\partial\mathbf e_\omega\|\le\kappa\|\mathbf z\|$，則
+$$
+\dot{\mathcal V}\le-(\lambda_W-\kappa\gamma_\ell)\|\mathbf z\|^2+\kappa\gamma_1\|\mathbf z\|^3+\kappa\gamma_0\|\mathbf z\|,
+$$
+需 $\kappa\gamma_\ell<\lambda_W$（慣量誤差夠小）；以下記 $\lambda_W'=\lambda_W-\kappa\gamma_\ell$。
+(a) **$R_d$ 為常數（$\gamma_0=0$）：** 在 $\|\mathbf z\|<\lambda_W'/(\kappa\gamma_1)$ 且 $\mathcal L_\nu\subset\Omega$ 的範圍內，零平衡點仍為局部指數穩定；陀螺項與慣量誤差只縮小吸引域。
 (b) **$R_d$ 隨時間變化（$\gamma_0>0$）：** 若 $\gamma_0$ 夠小，使下式的界落在吸引域與 $\Omega$ 內，則誤差一致最終有界：
 $$
-\limsup_{t\to\infty}\|\mathbf z(t)\|\le\sqrt{\frac{\bar\mu}{\underline\mu}}\ \frac{\kappa\gamma_0}{\vartheta\,\lambda_W},\qquad\vartheta\in(0,1).
+\limsup_{t\to\infty}\|\mathbf z(t)\|\le\sqrt{\frac{\bar\mu}{\underline\mu}}\ \frac{\kappa\gamma_0}{\vartheta\,\lambda_W'},\qquad\vartheta\in(0,1).
 $$
 （Khalil, *Nonlinear Systems*, Lemma 9.1–9.2 與 Theorem 4.18。）
 
-**Remark 1（實作的增益形式）：** 實作的增益為 $JK_R$、$JK_\omega$，是對角但非純量矩陣，Theorem 1 的 $\Psi$ 形式要求純量 $k_R$。對角增益時，由 (E2) 在 $\mathbf e=\mathbf 0$ 的線性化 $J\dot{\mathbf e}_\omega=-JK_R\mathbf e_R-JK_\omega\mathbf e_\omega$、$\dot{\mathbf e}_R=\mathbf e_\omega$ 可得局部指數穩定（各軸為正增益的二階系統）。若要保留 $\Psi$ 形式的大範圍結果，可改用加權誤差函數 $\Psi_G=\tfrac12\operatorname{tr}\big(G(I-R_d^\top R)\big)$。
+**Remark 1（增益形式）：** Theorem 1 採以慣量正規化的形式，直接對應實作增益 $K_R=50I$、$K_\omega=\mathrm{diag}(15,15,8)$：$J$ 在閉迴路中相消，$K_\omega$ 可各軸不同，但 $\Psi$ 的論證要求 $K_R=k_RI$ 為純量。若改寫為力矩增益 $k_R^{\rm phys}=JK_R=\mathrm{diag}(1.90,2.10,3.55)$ N·m/rad（1.8），則為非純量，不能套用以 $\tfrac12\mathbf e_\omega^\top J\mathbf e_\omega+k_R\Psi$ 為 Lyapunov 函數的物理純量形式。若 $K_R$ 也需各軸不同，可改用加權誤差函數 $\Psi_G=\tfrac12\operatorname{tr}\big(G(I-R_d^\top R)\big)$ 或在原點線性化（各軸為正增益的二階系統）得局部指數穩定。控制器慣量 $J_{\rm ctrl}$ 與實際慣量的差異（log 辨識約 $\mathrm{diag}(0.029,0.038,0.066)$ kg·m²）由 Corollary 1 的 $\Delta_4$ 處理。
 
-**Remark 2（擾動的實測大小）：** 以實機 log（cone 30°、rpf 30°）計算，$J\approx\mathrm{diag}(0.038,\,0.042,\,0.071)\ \mathrm{kg\,m^2}$，$\|\Delta_1\|$ 的 99 百分位約 $0.003$ Nm、最大 $0.016$ Nm，小於力矩命令（99 百分位 $0.36$–$0.99$ Nm）的 2%。$\Delta_2$ 估計約 $10^{-2}$ Nm 量級。$\Delta_3=k_\omega R^\top R_d\boldsymbol\omega_d$ 在追蹤快速姿態參考時估計可達 $0.2$ Nm 量級，是姿態追蹤落後的主要來源；實驗中以軌跡規劃的每軸 lead 補償。
+**Remark 2（擾動的實測大小）：** 以實機 log（cone 30°、rpf 30°）與控制器慣量 $J_{\rm ctrl}=\mathrm{diag}(0.038,\,0.042,\,0.071)\ \mathrm{kg\,m^2}$ 計算，$\|\Delta_1\|$ 的 99 百分位約 $0.003$ Nm、最大 $0.016$ Nm，小於力矩命令（99 百分位 $0.36$–$0.99$ Nm）的 2%。$\Delta_2$ 估計約 $10^{-2}$ Nm 量級。$\Delta_3=JK_\omega R^\top R_d\boldsymbol\omega_d$ 在追蹤快速姿態參考時估計可達 $0.2$ Nm 量級，是姿態追蹤落後的主要來源；實驗中以軌跡規劃的每軸 lead 補償。$\Delta_4$ 依 log 辨識的慣量（約 $\mathrm{diag}(0.029,0.038,0.066)$）估計，roll 軸相對誤差約 30%。
 
 **Remark 3（飽和時的行為）：** $\Omega$ 之外，具優先序的推力飽和會作用，Theorem 1 不保證指數收斂。但 (i) 垂直優先使世界座標垂直力維持命令值，高度誤差動態不受側向裁切影響；(ii) 第二階段的觸發角 $\theta_2$ 隨位置誤差單調增加，位置漂移因此有界。實驗中 rpf 30° 的最大位置誤差為 7 cm。在簡化模型下，飽和時的位置收斂可由 Proposition 2 證明。
 
@@ -515,7 +524,7 @@ $$
 
 **Theorem 2（串聯穩定）：** 在 Assumptions 1–4 下，若姿態初始條件滿足 Lee 的條件
 $$
-\Psi\big(R(0),R_d(0)\big)<\psi_2<2,\qquad \|\mathbf e_\omega(0)\|^2<\frac{2k_R}{\lambda_{\max}(J)}\big(\psi_2-\Psi(R(0),R_d(0))\big),
+\Psi\big(R(0),R_d(0)\big)<\psi_2<2,\qquad \|\mathbf e_\omega(0)\|^2<2k_R\big(\psi_2-\Psi(R(0),R_d(0))\big),
 $$
 則：(a) 姿態誤差與飽和無關，$(\mathbf e_R,\mathbf e_\omega)\to\mathbf 0$ 指數收斂；(b) 存在有限時間 $T^\star$，使 $t\ge T^\star$ 時 $\vartheta_R(t)\le\bar\vartheta_R$；(c) 若平移誤差在 $T^\star$ 時落在 Theorem 1 的平移吸引域 $\{\mathcal V_1\le\nu_1\}$ 內，則此後不再飽和，所有誤差指數收斂到零。
 
@@ -627,7 +636,7 @@ $$
 \mathbf F_B=F_{\max}\,\mathrm{Sat}\Big(\tfrac{1}{F_{\max}}R^\top\mathbf f_d\Big)\quad(2.1),
 $$
 $$
-\boldsymbol\tau_B=-k_R\mathbf e_R-k_\omega\mathbf e_\omega+\boldsymbol\omega\times J\boldsymbol\omega-J\big([\boldsymbol\omega]_\times R^\top R_d\boldsymbol\omega_d-R^\top R_d\dot{\boldsymbol\omega}_d\big)\quad(2.2.2),
+\boldsymbol\tau_B=J\big(-k_R\mathbf e_R-K_\omega\mathbf e_\omega\big)+\boldsymbol\omega\times J\boldsymbol\omega-J\big([\boldsymbol\omega]_\times R^\top R_d\boldsymbol\omega_d-R^\top R_d\dot{\boldsymbol\omega}_d\big)\quad(2.2.2),
 $$
 $R_d$ 由 2.2.1 的姿態約束調節器給出；實作為 $\boldsymbol\tau_B^{\mathrm{imp}}=-J(K_R\mathbf e_R+K_\omega\boldsymbol\omega)$。
 
@@ -644,7 +653,7 @@ $$
 \dot{\mathbf e}_p&=\mathbf e_v,\qquad
 m\dot{\mathbf e}_v=-m\big(K_p\mathbf e_p+K_v\mathbf e_v\big)-\boldsymbol\gamma-\mathbf f_{\mathrm{ext}},\\
 \dot{\mathbf e}_R&=\tfrac12\big(\operatorname{tr}(R^\top R_d)I-R^\top R_d\big)\mathbf e_\omega,\qquad
-J\dot{\mathbf e}_\omega=-k_R\mathbf e_R-k_\omega\mathbf e_\omega-\boldsymbol\delta_\tau-\boldsymbol\Delta+\boldsymbol\tau_{\mathrm{ext}}
+\dot{\mathbf e}_\omega=-k_R\mathbf e_R-K_\omega\mathbf e_\omega-J^{-1}\big(\boldsymbol\delta_\tau+\boldsymbol\Delta-\boldsymbol\tau_{\mathrm{ext}}\big)
 \end{aligned}}
 $$
 
