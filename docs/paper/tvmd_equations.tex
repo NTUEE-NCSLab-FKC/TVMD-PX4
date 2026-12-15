@@ -533,13 +533,27 @@ Along closed-loop trajectories $\tauv_B\in\mathcal T_A(\F_B)$ (Section~\ref{sec:
 Under Assumptions~\ref{as:ref}--\ref{as:torque}, if the attitude initial condition satisfies \eqref{eq:lee}, then: (a) $(\ee_R,\ee_\omega)\to\mathbf 0$ exponentially, independently of force saturation; (b) there is a finite $T^\star$ such that $\vartheta_R(t)\le\bar\vartheta_R$ for $t\ge T^\star$; (c) if the translational error lies in $\{\mathcal V_1\le\nu_1\}$ at $T^\star$, no saturation occurs afterwards and all errors converge exponentially to zero.
 \end{theorem}
 \begin{proof}[Proof sketch]
-(a) \eqref{eq:E2} does not contain $\bm\gamma$ and the torque is delivered exactly by Assumption~\ref{as:torque}, so the result of Lee et al.\ applies. (b) From $\Psi(t)\le\alpha e^{-\beta t}\Psi(0)$, take $T^\star=\beta^{-1}\ln\big(\alpha\Psi(0)/(1-\cos\bar\vartheta_R)\big)$. (c) On $[0,T^\star]$, $\|\bm\gamma\|\le\|\f_d\|$ is bounded and \eqref{eq:E3} is a Hurwitz linear system with bounded input, so the translational error stays bounded in finite time; for $t\ge T^\star$, Lemma~\ref{lem:feasible} gives $\bm\gamma=\mathbf 0$ and Theorem~\ref{thm:local} applies.
+(a) \eqref{eq:E2} does not contain $\bm\gamma$ and the torque is delivered exactly by Assumption~\ref{as:torque}, so the result of Lee et al.\ applies. (b) By the attitude part of Theorem~\ref{thm:local}, $\dot{\mathcal V}_2\le-\beta_R\mathcal V_2$ with $\beta_R=\lambda_{\min}(W_2)/\lambda_{\max}(M_{22})$, so $\mathcal V_2(t)\le\mathcal V_2(0)e^{-\beta_Rt}$. Since $\|\ee_R\|^2=\Psi(2-\Psi)\le2\Psi$, minimizing over $\|\ee_\omega\|$ gives
+\begin{equation*}
+\mathcal V_2\ge\tfrac12\|\ee_\omega\|^2+k_R\Psi-c_2\sqrt{2\Psi}\,\|\ee_\omega\|\ge(k_R-c_2^2)\Psi ,
+\end{equation*}
+which is positive because $c_2<\sqrt{k_R}$. Hence $\Psi(t)\le\mathcal V_2(0)e^{-\beta_Rt}/(k_R-c_2^2)$, and since $\vartheta_R\le\bar\vartheta_R$ is equivalent to $\Psi\le1-\cos\bar\vartheta_R$,
+\begin{equation*}
+T^\star=\max\Big\{0,\ \frac1{\beta_R}\ln\frac{\mathcal V_2(0)}{(k_R-c_2^2)(1-\cos\bar\vartheta_R)}\Big\}.
+\end{equation*}
+The bound must include the initial angular velocity: a bound in terms of $\Psi(0)$ alone fails, e.g.\ for $\Psi(0)=0$ and $\ee_\omega(0)\ne\mathbf 0$ the attitude error first grows. (c) On $[0,T^\star]$, \eqref{eq:E3} with $\bm\gamma=R\uu_{f,d}-\f_d$ gives $m\dot\ee_v=m(\mathbf a_r+g\mathbf e_3)-R\uu_{f,d}$, and the projection of Section~\ref{sec:proj} ensures $\|\uu_{f,d}\|\le NT_{\max}$. Hence $\|\dot\ee_v\|\le\bar a$ with $\bar a=\sup\|\mathbf a_r\|+g+NT_{\max}/m$, and
+\begin{equation*}
+\|\ee_v(T^\star)\|\le\|\ee_v(0)\|+\bar aT^\star,\qquad
+\|\ee_p(T^\star)\|\le\|\ee_p(0)\|+\|\ee_v(0)\|T^\star+\tfrac12\bar aT^{\star2},
+\end{equation*}
+an explicit bound on the translational error at $T^\star$ ($\bm\gamma$ itself grows linearly with the error and cannot be treated as a bounded input); for $t\ge T^\star$, Lemma~\ref{lem:feasible} gives $\bm\gamma=\mathbf 0$ and Theorem~\ref{thm:local} applies.
 \end{proof}
 For example, a reference change from $-30^\circ$ to $30^\circ$ roll (initial attitude error $60^\circ$) with both attitudes inside $\sigma_Y$ always converges in attitude; the position may deviate during the rotation and converges afterwards.
 
 \subsubsection{Position convergence under saturation}
 \begin{proposition}[Global asymptotic convergence of saturated PD]\label{prop:satpd}
-Consider the simplified model with the attitude fixed at $R_d$, a constant reference ($\mathbf a_r=\mathbf 0$), scalar gains $K_p=k_pI$, $K_v=k_vI$, and a feasible feedback-force set containing a ball of radius $\rho>0$ about the nominal force ($\rho=\underline f_r\sin(\bar\sigma-\sigma_Y)$ is a conservative value), with the direction-preserving saturation $\sat_\rho(\uu)=\uu\min(1,\rho/\|\uu\|)$:
+Consider the simplified model with the attitude fixed at $R_d$, a constant reference ($\mathbf a_r=\mathbf 0$), scalar gains $K_p=k_pI$, $K_v=k_vI$, and a feasible feedback-force set containing a ball of radius $\rho>0$ about the nominal force (with $R_d$ within $\sigma_Y$ of the nominal force, one may take
+$\rho=\min\{\underline f_r\sin(\bar\sigma-\sigma_Y),\ \beta_{xy}F_{\max}-\bar f_r\sin\sigma_Y,\ NT_{\max}-\bar f_r,\ \underline f_r\cos\sigma_Y-F_{z,\min}\}$, the four terms coming from the thrust cone, the lateral box, the total-thrust limit and the vertical lower limit, $F_{z,\min}=\max(b_{\min}F_{\max},NT_{\min})$; with the parameters of Section~\ref{sec:params} the first term is the smallest), with the direction-preserving saturation $\sat_\rho(\uu)=\uu\min(1,\rho/\|\uu\|)$:
 \begin{equation}
 \ddot\ee_p=-\tfrac1m\sat_\rho\big(m(k_p\ee_p+k_v\dot\ee_p)\big).
 \end{equation}

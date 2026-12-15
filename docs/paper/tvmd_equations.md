@@ -480,12 +480,32 @@ $$
 $$
 則：(a) 姿態誤差與飽和無關，$(\mathbf e_R,\mathbf e_\omega)\to\mathbf 0$ 指數收斂；(b) 存在有限時間 $T^\star$，使 $t\ge T^\star$ 時 $\vartheta_R(t)\le\bar\vartheta_R$；(c) 若平移誤差在 $T^\star$ 時落在 Theorem 1 的平移吸引域 $\{\mathcal V_1\le\nu_1\}$ 內，則此後不再飽和，所有誤差指數收斂到零。
 
-*Proof sketch.* (a) 姿態誤差動態 (E2) 不含 $\boldsymbol\gamma$，由 Assumption 4 力矩精確送出，Lee 的結果直接成立。(b) 由 (a) 的指數界 $\Psi(t)\le\alpha e^{-\beta t}\Psi(0)$，取 $T^\star=\beta^{-1}\ln\!\big(\alpha\Psi(0)/(1-\cos\bar\vartheta_R)\big)$。(c) $[0,T^\star]$ 期間 $\|\boldsymbol\gamma\|\le\|\mathbf f_d\|$ 有界，(E3) 為 Hurwitz 線性系統加上有界輸入，平移誤差在有限時間內有界；$t\ge T^\star$ 時姿態已在 $\bar\vartheta_R$ 內，平移若在 $\{\mathcal V_1\le\nu_1\}$ 內，由 Lemma 1 不再飽和，$\boldsymbol\gamma=\mathbf 0$，回到 Theorem 1。$\square$
+*Proof sketch.* (a) 姿態誤差動態 (E2) 不含 $\boldsymbol\gamma$，由 Assumption 4 力矩精確送出，Lee 的結果直接成立。(b) 由 Theorem 1 的姿態部分，$\dot{\mathcal V}_2\le-\beta_R\mathcal V_2$，$\beta_R=\lambda_{\min}(W_2)/\lambda_{\max}(M_{22})$，故 $\mathcal V_2(t)\le\mathcal V_2(0)e^{-\beta_Rt}$。又 $\|\mathbf e_R\|^2=\Psi(2-\Psi)\le2\Psi$，對 $\|\mathbf e_\omega\|$ 取最小值得
+$$
+\mathcal V_2\ge\tfrac12\|\mathbf e_\omega\|^2+k_R\Psi-c_2\sqrt{2\Psi}\,\|\mathbf e_\omega\|\ge(k_R-c_2^2)\Psi ,
+$$
+（$c_2<\sqrt{k_R}$ 使係數為正），所以 $\Psi(t)\le\mathcal V_2(0)e^{-\beta_Rt}/(k_R-c_2^2)$。$\vartheta_R\le\bar\vartheta_R$ 等價於 $\Psi\le1-\cos\bar\vartheta_R$，取
+$$
+T^\star=\max\Big\{0,\ \frac1{\beta_R}\ln\frac{\mathcal V_2(0)}{(k_R-c_2^2)(1-\cos\bar\vartheta_R)}\Big\}.
+$$
+此界含初始角速度：只用 $\Psi(0)$ 的界不成立（例如 $\Psi(0)=0$、$\mathbf e_\omega(0)\ne\mathbf 0$ 時姿態誤差仍會先增大）。(c) $[0,T^\star]$ 期間，由 (E3) 與 $\boldsymbol\gamma=R\mathbf u_{f,d}-\mathbf f_d$，$m\dot{\mathbf e}_v=m(\mathbf a_r+g\mathbf e_3)-R\mathbf u_{f,d}$，而 3.3 的投影使 $\|\mathbf u_{f,d}\|\le NT_{\max}$，故
+$$
+\|\dot{\mathbf e}_v\|\le\bar a,\qquad \bar a=\sup\|\mathbf a_r\|+g+NT_{\max}/m ,
+$$
+$$
+\|\mathbf e_v(T^\star)\|\le\|\mathbf e_v(0)\|+\bar aT^\star,\qquad
+\|\mathbf e_p(T^\star)\|\le\|\mathbf e_p(0)\|+\|\mathbf e_v(0)\|T^\star+\tfrac12\bar aT^{\star2},
+$$
+平移誤差在 $T^\star$ 時有明確的上界（$\boldsymbol\gamma$ 本身隨誤差線性增長，不能直接當成有界輸入）；$t\ge T^\star$ 時姿態已在 $\bar\vartheta_R$ 內，平移若在 $\{\mathcal V_1\le\nu_1\}$ 內，由 Lemma 1 不再飽和，$\boldsymbol\gamma=\mathbf 0$，回到 Theorem 1。$\square$
 
 例如參考姿態從 $-30^\circ$ 轉到 $30^\circ$（初始姿態誤差 $60^\circ$），只要兩者都在 $\sigma_Y$ 內，姿態一定收斂；轉動過程中位置可能暫時偏移，姿態收斂後再收斂回來。
 
 #### 2.3.2 飽和時的位置收斂
-**Proposition 2（飽和 PD 的全域漸近收斂）：** 考慮簡化模型：姿態已收斂到 $R_d$ 且固定、參考為定點（$\mathbf a_r=\mathbf 0$）、增益為純量 $K_p=k_pI$、$K_v=k_vI$，並設可行的回饋力集合包含以名目力為中心、半徑 $\rho>0$ 的球（$\rho=\underline f_r\sin(\bar\sigma-\sigma_Y)$ 為其保守值），飽和以方向保持的投影 $\operatorname{sat}_\rho(\mathbf u)=\mathbf u\min(1,\rho/\|\mathbf u\|)$ 表示：
+**Proposition 2（飽和 PD 的全域漸近收斂）：** 考慮簡化模型：姿態已收斂到 $R_d$ 且固定、參考為定點（$\mathbf a_r=\mathbf 0$）、增益為純量 $K_p=k_pI$、$K_v=k_vI$，並設可行的回饋力集合包含以名目力為中心、半徑 $\rho>0$ 的球，$R_d$ 與名目力夾角不超過 $\sigma_Y$ 時，可取
+$$
+\rho=\min\big\{\underline f_r\sin(\bar\sigma-\sigma_Y),\ \beta_{xy}F_{\max}-\bar f_r\sin\sigma_Y,\ NT_{\max}-\bar f_r,\ \underline f_r\cos\sigma_Y-F_{z,\min}\big\},
+$$
+四項依序來自推力錐、側向方框、總推力上限與垂直下限（$F_{z,\min}=\max(b_{\min}F_{\max},NT_{\min})$），以 1.8 的參數第一項最小，飽和以方向保持的投影 $\operatorname{sat}_\rho(\mathbf u)=\mathbf u\min(1,\rho/\|\mathbf u\|)$ 表示：
 $$
 \ddot{\mathbf e}_p=-\frac1m\operatorname{sat}_\rho\!\big(m(k_p\mathbf e_p+k_v\dot{\mathbf e}_p)\big).
 $$
