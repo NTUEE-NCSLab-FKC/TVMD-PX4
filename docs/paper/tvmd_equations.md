@@ -176,8 +176,8 @@ $$
 $$
 當 $\mathbf F_B$ 在此錐內時，平分 $\mathbf f_i=\mathbf F_B/N$ 必然可行，所以它是 AFS 的內近似。位置控制器的推力錐 $\|\mathbf F_{B,xy}\|\le\tan\bar\sigma\,F_z$（$\bar\sigma=\min(\sigma_x,\sigma_y)$）是它的圓錐內接版本。
 
-### 1.7 可達力矩空間（AMS）：橢球近似與以力為條件的 AMS
-**(a) 全域解析橢球**（用於 AMS 分析與作圖；正方形機架 $|x_i|=|y_i|=\ell_i$、$z_i=0$、$\psi_i=0$、推力下限 0）：
+### 1.7 可達力矩空間（AMS）與以力為條件的 AMS
+**(a) 全域解析橢球**（描述機體大致的力矩能力，用於分析與作圖；正方形機架 $|x_i|=|y_i|=\ell_i$、$z_i=0$、$\psi_i=0$、推力下限 0）：
 $$
 \tilde{\mathcal U}_\tau=\big\{\boldsymbol\tau:\ \boldsymbol\tau^\top D\,\boldsymbol\tau\le1\big\},\qquad
 D=\mathrm{diag}\big(d_x^{-2},d_y^{-2},d_z^{-2}\big),\qquad d_k=\frac{s}{\sqrt2}\,\bar\tau_k ,
@@ -194,61 +194,13 @@ $$
 $$
 $[\cdot]_+=\max(\cdot,0)$。$\phi$ 依 (1.3) 的推力器模型推導：對固定 $\eta_y$，最佳 $\eta_x$ 滿足 $\tan\eta_x^\star=1/\sin\eta_y$，此時值為 $\sqrt{1+\sin^2\eta_y}$，再取 $\eta_y=\sigma_y$。$s=1$ 時 $1/\sqrt2$ 的縮放經數值驗證為內接（$\sigma_x,\sigma_y\in[10^\circ,60^\circ]$），可嚴格證明的保守值為 $1/\sqrt3$。
 
-**(b) 條件 AMS**（用於控制分配的投影，依目前的總推力 $F_z$ 縮放）：
-$$
-\tilde{\mathcal U}_\tau(F_z)=\Big\{\boldsymbol\tau:\ \Big(\frac{\tau_x}{a_x}\Big)^2+\Big(\frac{\tau_y}{a_y}\Big)^2+\Big(\frac{\tau_z}{a_z}\Big)^2\le s_\tau^2\Big\},
-$$
-$$
-a_x=\bar\ell_y\,m(F_z),\qquad a_y=\bar\ell_x\,m(F_z),\qquad
-m(F_z)=\max\big(\min(F_z-NT_{\min},\ NT_{\max}-F_z),\ 0\big),
-$$
-$$
-a_z=\sum_i\max_{\mathbf f_i\in\mathcal U_{f,i},\ f_{z,i}=F_z/N}\big|x_if_{y,i}-y_if_{x,i}\big| ,
-$$
-$a_x,a_y$ 為差動推力可產生的 roll / pitch 力矩，$a_z$ 為各推力器在 $f_z=F_z/N$ 時以切向分量產生的最大 yaw 力矩（數值求解），$s_\tau$ 為安全係數（實作 0.7）。
-**(c) 以完整力為條件的 AMS 及其多面體內近似（用於證明）。** 聯合可達力旋量集合與以力為條件的 AMS 定義為
+**(b) 以力為條件的 AMS。** 聯合可達力旋量集合與以力為條件的 AMS 定義為
 $$
 \mathcal U_w=\{M\mathbf f:\ \mathbf f_i\in\mathcal U_{f,i}\},\qquad
 \mathcal T(\mathbf F_B)=\{M_\tau\mathbf f:\ M_f\mathbf f=\mathbf F_B,\ \mathbf f_i\in\mathcal U_{f,i}\},\qquad
 [\mathbf F_B;\boldsymbol\tau]\in\mathcal U_w\iff\boldsymbol\tau\in\mathcal T(\mathbf F_B).
 $$
-$\mathcal T(\mathbf F_B)$ 依賴完整的 $\mathbf F_B$（不只 $F_z$）；力與力矩各自可行不代表同時可行。(b) 的橢球只依賴 $F_z$，未證明為 $\mathcal T(\mathbf F_B)$ 的內近似（數值上推力相對機體傾斜超過約 $16^\circ$ 時會高估 yaw），因此只作為工程上的預先縮放與能力描述。
-
-取每顆推力器可行集的凸內近似
-$$
-\mathcal U^c_{f,i}=\big\{\mathbf f:\ |f_x|\le f_z\tan\sigma_y,\ |f_y|\le f_z\tan\sigma_x,\ f_z\ge T_{\min},\ \|\mathbf f\|\le T_{\max}\big\}\subseteq\mathcal U_{f,i}
-$$
-（因 $\sqrt{f_x^2+f_z^2}\ge f_z$、$\|\mathbf f\|\ge f_z$），並以偽逆的固定分配 $\mathbf f_i=\tfrac14\mathbf F_B+A_i\boldsymbol\tau$（$A_i$ 為 $M^\dagger$ 力矩三欄中第 $i$ 顆的區塊，見 3.1）定義
-$$
-\boxed{\ \mathcal T_A(\mathbf F_B)=\Big\{\boldsymbol\tau:\ \tfrac14\mathbf F_B+A_i\boldsymbol\tau\in\mathcal U^c_{f,i},\ i=1,\dots,4\Big\}\subseteq\mathcal T(\mathbf F_B)\ }
-$$
-逐顆展開：
-$$
-f_{z,i}=\frac{F_z}{4}+\frac{y_i\,\tau_x}{4l_y^2}-\frac{x_i\,\tau_y}{4l_x^2},\qquad
-f_{x,i}=\frac{F_x}{4}-\frac{y_i\,\tau_z}{4\rho},\qquad
-f_{y,i}=\frac{F_y}{4}+\frac{x_i\,\tau_z}{4\rho},\qquad \rho=l_x^2+l_y^2 .
-$$
-前三類約束（$\pm f_{x,i}\le f_{z,i}\tan\sigma_y$、$\pm f_{y,i}\le f_{z,i}\tan\sigma_x$、$f_{z,i}\ge T_{\min}$）對 $\boldsymbol\tau$ 為線性，四顆共 20 個半空間；推力上限為 4 個球：
-$$
-\mathcal T_A(\mathbf F_B)=\big\{\boldsymbol\tau:\ \mathbf h_j^\top\boldsymbol\tau\le b_j(\mathbf F_B),\ j=1,\dots,20\big\}\ \cap\ \bigcap_{i=1}^4\big\{\boldsymbol\tau:\ \|\tfrac14\mathbf F_B+A_i\boldsymbol\tau\|\le T_{\max}\big\},
-$$
-其中 $b_j$ 為 $F_x/4,F_y/4,F_z/4$ 的線性函數。性質：
-- 凸集合，依賴完整的 $\mathbf F_B$；roll–pitch 截面為菱形（roll 與 pitch 共用每顆的 $f_z$）。
-- 集合內任一力矩可由 $\tfrac14\mathbf F_B+A_i\boldsymbol\tau$ 一步精確達成，且從基準出發的整段都可行（凸性），即 3.5 TWA 第一步可走滿 $d_1=1$（見 Proposition 1）。
-- 內接球半徑（保證可用的力矩大小）：
-$$
-\underline\tau(\mathbf F_B)=\min\Big\{\min_j\frac{b_j(\mathbf F_B)}{\|\mathbf h_j\|},\ \frac{T_{\max}-\|\mathbf F_B\|/4}{\max_i\|A_i\|_2}\Big\}.
-$$
-- 數值（$m=2.0$ kg、$\sigma_x=\sigma_y=30^\circ$、$T\in[1.17,9.015]$ N、$l_x=l_y=0.16$ m，$\max_i\|A_i\|_2=2.21$ m$^{-1}$）：
-
-| 推力相對機體 $z$ 軸的傾角 | 0° | 10° | 15° | 20° | 25° |
-|---|---|---|---|---|---|
-| $\mathcal T_A$ 的純 roll / yaw 上限（N·m） | 2.39 / 3.62 | — | 1.68 / 1.94 | — | 0.60 / 0.70 |
-| 精確 $\mathcal T$（含零空間）的純 roll / yaw（N·m） | 2.39 / 3.62 | — | 2.39 / 2.78 | — | 2.05 / 2.15 |
-| $\underline\tau(\mathbf F_B)$（N·m） | 1.69 | 1.31 | 1.01 | 0.70 | 0.36 |
-
-懸停時 $\mathcal T_A$ 與精確集合相同；推力相對機體傾斜時偏保守，因為未使用零空間重新分配。因此 $\mathcal T_A$ 用於證明（保證可行），線上分配仍由 TWA 與 PTE 利用零空間超越 $\mathcal T_A$。
-
+$\mathcal T(\mathbf F_B)$ 依賴完整的 $\mathbf F_B$（不只 $F_z$）；力與力矩各自可行不代表同時可行。(a) 的橢球只描述機體大致的力矩能力，不用於分配與證明。控制分配採力優先：先把力投影到 $\tilde{\mathcal U}_f$ 並精確達成，再以當下的力求出條件 AMS，沿期望力矩方向縮放。$\mathcal T(\mathbf F_B)$ 一般沒有解析形式；分配與證明使用的多面體內近似 $\mathcal T_A(\mathbf F_B)$ 需要偽逆 $M^\dagger$ 的力矩欄，於 3.3 給出。
 
 ---
 
@@ -389,7 +341,7 @@ $$
 
 **Assumption 3（參數一致）：** 控制器、分配器使用相同的 $m$、$F_{\max}$、$J$ 與推力器模型，即分配器的力旋量映射與 1.4 相同。
 
-**Proposition 1（精確分配的充分條件）：** 設力的分配目標 $\mathbf u_{f,d}$ 使 $\tfrac14\mathbf u_{f,d}\in\mathcal U^c_{f,i}$（$i=1,\dots,4$），且 $\mathbf u_{\tau,d}\in\mathcal T_A(\mathbf u_{f,d})$（1.7(c)）。則 TWA 第一步 $d_1=1$，分配結果滿足 $M\mathbf f=\mathbf u_d$。特別地，若 $\mathbf u_{f,r}\in\tilde{\mathcal U}_f$ 使投影不作用，且 $\mathbf u_{\tau,r}\in\mathcal T_A(\mathbf u_{f,r})$，則 $M\mathbf f=\mathbf u_r$。
+**Proposition 1（精確分配的充分條件）：** 設力的分配目標 $\mathbf u_{f,d}$ 使 $\tfrac14\mathbf u_{f,d}\in\mathcal U^c_{f,i}$（$i=1,\dots,4$），且 $\mathbf u_{\tau,d}\in\mathcal T_A(\mathbf u_{f,d})$（3.3）。則 TWA 第一步 $d_1=1$，分配結果滿足 $M\mathbf f=\mathbf u_d$。特別地，若 $\mathbf u_{f,r}\in\tilde{\mathcal U}_f$ 使投影不作用，且 $\mathbf u_{\tau,r}\in\mathcal T_A(\mathbf u_{f,r})$，則 $M\mathbf f=\mathbf u_r$。
 
 *Proof.* 無力矩基準 $\mathbf f_i^{(0)}=\tfrac14\mathbf u_{f,d}\in\mathcal U^c_{f,i}$，且 $M\mathbf f^{(0)}=[\mathbf u_{f,d};\mathbf 0]$。TWA 第一步方向為 $\mathbf f_c=M^\dagger[\mathbf 0;\mathbf u_{\tau,d}]$，第 $i$ 區塊為 $A_i\mathbf u_{\tau,d}$。因 $\mathbf u_{\tau,d}\in\mathcal T_A$，端點 $\tfrac14\mathbf u_{f,d}+A_i\mathbf u_{\tau,d}\in\mathcal U^c_{f,i}$；$\mathcal U^c_{f,i}$ 為凸集，故整段 $\tfrac14\mathbf u_{f,d}+tA_i\mathbf u_{\tau,d}$（$t\in[0,1]$）都在 $\mathcal U^c_{f,i}\subseteq\mathcal U_{f,i}$ 內，3.2 的射線步長 $t^\star\ge1$，於是 $d_1=1$、$c=1$，$M\mathbf f=M\mathbf f^{(0)}+[\mathbf 0;\mathbf u_{\tau,d}]=\mathbf u_d$。PTE 在 $c=1$ 時不執行；內傾最佳化加入的 $k\beta\hat{\mathbf n}_{\mathrm{in}}\in\mathcal N(M)$，不改變 $M\mathbf f$。$\square$
 
@@ -409,7 +361,7 @@ $$
 (\underline f_r-\varepsilon_f)\cos\bar\sigma\ge NT_{\min},\qquad \bar f_r+\varepsilon_f\le NT_{\max},\qquad
 \underline\tau\le\min_{\mathbf F\in\Phi}\underline\tau(\mathbf F),
 $$
-$\Phi=\{\mathbf F:\ \underline f_r-\varepsilon_f\le\|\mathbf F\|\le\bar f_r+\varepsilon_f,\ \angle(\mathbf F,\mathbf e_3)\le\bar\sigma\}$，$\underline\tau(\mathbf F)$ 為 1.7(c) $\mathcal T_A(\mathbf F)$ 的內接球半徑。另設低通狀態初值 $\|\bar{\mathbf f}_d(0)-\mathbf f_r(0)\|\le\varepsilon_f+\tau_f\sup\|\dot{\mathbf f}_r\|$，且飄移保護的讓步角初值 $\varphi_2(0)=0$。則在 $\Omega$ 內：(a) 方框、垂直優先與推力錐都不作用，$R\mathbf F_B=\mathbf f_d$；(b) 姿態約束調節器的第二階段不作用，$R_d$ 只由 $R_r$ 與 $\mathbf f_r$ 決定，與狀態無關；(c) $\tfrac14\mathbf F_B\in\mathcal U^c_{f,i}$ 且 $\boldsymbol\tau_B\in\mathcal T_A(\mathbf F_B)$，由 Proposition 1，$M\mathbf f=\mathbf u_r$。
+$\Phi=\{\mathbf F:\ \underline f_r-\varepsilon_f\le\|\mathbf F\|\le\bar f_r+\varepsilon_f,\ \angle(\mathbf F,\mathbf e_3)\le\bar\sigma\}$，$\underline\tau(\mathbf F)$ 為 3.3 中 $\mathcal T_A(\mathbf F)$ 的內接球半徑。另設低通狀態初值 $\|\bar{\mathbf f}_d(0)-\mathbf f_r(0)\|\le\varepsilon_f+\tau_f\sup\|\dot{\mathbf f}_r\|$，且飄移保護的讓步角初值 $\varphi_2(0)=0$。則在 $\Omega$ 內：(a) 方框、垂直優先與推力錐都不作用，$R\mathbf F_B=\mathbf f_d$；(b) 姿態約束調節器的第二階段不作用，$R_d$ 只由 $R_r$ 與 $\mathbf f_r$ 決定，與狀態無關；(c) $\tfrac14\mathbf F_B\in\mathcal U^c_{f,i}$ 且 $\boldsymbol\tau_B\in\mathcal T_A(\mathbf F_B)$，由 Proposition 1，$M\mathbf f=\mathbf u_r$。
 
 *Proof sketch.* 第一階段保證 $\angle(R_d\mathbf e_3,\mathbf f_r)\le\sigma_Y$。機體推力軸與 $\mathbf f_d$ 的夾角滿足三角不等式
 $\angle(R\mathbf e_3,\mathbf f_d)\le\angle(R\mathbf e_3,R_d\mathbf e_3)+\angle(R_d\mathbf e_3,\mathbf f_r)+\angle(\mathbf f_r,\mathbf f_d)\le\bar\vartheta_R+\sigma_Y+\arcsin(\varepsilon_f/\underline f_r)\le\bar\sigma$，故推力錐不作用；機體側向分量 $\le\|\mathbf f_d\|\sin\bar\sigma\le\beta_{xy}F_{\max}$，故方框不作用，也就不觸發垂直優先。低通後的 $\bar{\mathbf f}_d$ 與 $\mathbf f_r$ 的差不超過 $\varepsilon_f+\tau_f\sup\|\dot{\mathbf f}_r\|$，故 $\theta_2<\bar\sigma+\delta$；又 $\varphi_2(0)=0$，第二階段的讓步角維持為零。由 $\dot{\mathbf q}_f=(\Delta\mathbf f-\mathbf q_f)/\tau_f-\dot{\mathbf f}_r$（$\mathbf q_f=\bar{\mathbf f}_d-\mathbf f_r$）得 $\|\mathbf q_f(t)\|\le e^{-t/\tau_f}\|\mathbf q_f(0)\|+(1-e^{-t/\tau_f})(\varepsilon_f+\tau_f\sup\|\dot{\mathbf f}_r\|)$，在初值條件下此界對所有 $t$ 成立。對 (c)：$\mathbf F_B=R^\top\mathbf f_d$ 滿足 $\|\mathbf F_B\|\in[\underline f_r-\varepsilon_f,\bar f_r+\varepsilon_f]$、與機體 $z$ 軸夾角 $\le\bar\sigma<\min(\sigma_x,\sigma_y)$，故 $\mathbf F_B\in\Phi$；夾角條件給出 $|F_x|\le F_z\tan\sigma_y$、$|F_y|\le F_z\tan\sigma_x$，推力條件給出 $F_z/4\ge T_{\min}$、$\|\mathbf F_B\|/4\le T_{\max}$，即 $\tfrac14\mathbf F_B\in\mathcal U^c_{f,i}$；$\|\boldsymbol\tau_B\|\le\underline\tau\le\underline\tau(\mathbf F_B)$ 給出 $\boldsymbol\tau_B\in\mathcal T_A(\mathbf F_B)$。$\square$
@@ -494,7 +446,7 @@ $$
 
 **Remark 4（吸引域的數值估計）：** 代入 1.8 的參數：$m=2.0$ kg、$|\mathbf a_r|\le0.5$ m/s²（$\underline f_r=18.6$ N、$\bar f_r=20.6$ N）、$\|\dot{\mathbf f}_r\|\le2.5$ N/s、$K_p=\mathrm{diag}(25,25,20)$、$K_v=\mathrm{diag}(10,10,10)$、$K_R=50I$、$K_\omega=\mathrm{diag}(15,15,8)$、$J=\mathrm{diag}(0.038,0.042,0.071)$、舵機行程 $\sigma_x=\sigma_y=30^\circ$、$T\in[1.17,9.015]$ N、$\beta_{xy}F_{\max}=10.8$ N、$\delta=15^\circ$、$\tau_f=0.3$ s。姿態部分採正規化 Lyapunov 函數 $\mathcal V_2=k_R\Psi+\tfrac12\|\mathbf e_\omega\|^2+c_2\mathbf e_R^\top\mathbf e_\omega$（實作力矩 $-J(K_R\mathbf e_R+K_\omega\boldsymbol\omega)$ 中 $J$ 相消，$k_R=50$），條件 $c_2<\min\{\sqrt{k_R},\ 4k_R\underline K_\omega/(4k_R+\bar K_\omega^2)\}=3.76$；平移部分 $c_1<\min\{\sqrt{\underline k_p},4\underline k_p\underline k_v/(4\underline k_p+\bar k_v^2)\}=4.44$。取 $c_1=2.22$、$c_2=0.75$。
 
-計算步驟：(i) 角度餘裕 $\bar\sigma-\sigma_Y$ 先平均分給 $\bar\vartheta_R$ 與 $\arcsin(\varepsilon_f/\underline f_r)$，$\varepsilon_f$ 另受方框條件 $(\bar f_r+\varepsilon_f)\sin\bar\sigma\le\beta_{xy}F_{\max}$ 限制；(ii) $\underline\tau=\min_{\mathbf F\in\Phi}\underline\tau(\mathbf F)$ 由 1.7(c) 的 $\mathcal T_A$ 計算（最差情況出現在推力相對機體傾斜 $\bar\sigma$ 時）；(iii) 姿態子水平集合內的力矩上界 $\max_kJ_{kk}(K_R\sin\bar\vartheta_R+K_{\omega,k}\|\mathbf e_\omega\|_{\max})$ 若超過 $\underline\tau$，就縮小 $\bar\vartheta_R$；(iv) 平移吸引域 $\{\mathcal V_1\le\nu_1\}$，$\nu_1=\varepsilon_f^2/\big(2\lambda_{\max}(H_fP_p^{-1}H_f^\top)\big)$，$P_p=\begin{bmatrix}K_p&c_1I\\c_1I&I\end{bmatrix}$、$H_f=m[K_p\ K_v]$。所有列皆滿足 Lemma 1 的推力上下限與第二階段不觸發條件。
+計算步驟：(i) 角度餘裕 $\bar\sigma-\sigma_Y$ 先平均分給 $\bar\vartheta_R$ 與 $\arcsin(\varepsilon_f/\underline f_r)$，$\varepsilon_f$ 另受方框條件 $(\bar f_r+\varepsilon_f)\sin\bar\sigma\le\beta_{xy}F_{\max}$ 限制；(ii) $\underline\tau=\min_{\mathbf F\in\Phi}\underline\tau(\mathbf F)$ 由 3.3 的 $\mathcal T_A$ 計算（最差情況出現在推力相對機體傾斜 $\bar\sigma$ 時）；(iii) 姿態子水平集合內的力矩上界 $\max_kJ_{kk}(K_R\sin\bar\vartheta_R+K_{\omega,k}\|\mathbf e_\omega\|_{\max})$ 若超過 $\underline\tau$，就縮小 $\bar\vartheta_R$；(iv) 平移吸引域 $\{\mathcal V_1\le\nu_1\}$，$\nu_1=\varepsilon_f^2/\big(2\lambda_{\max}(H_fP_p^{-1}H_f^\top)\big)$，$P_p=\begin{bmatrix}K_p&c_1I\\c_1I&I\end{bmatrix}$、$H_f=m[K_p\ K_v]$。所有列皆滿足 Lemma 1 的推力上下限與第二階段不觸發條件。
 
 | $\bar\sigma$ | $\sigma_Y$ | $\bar\vartheta_R$ | $\varepsilon_f$ (N) | $\underline\tau$ (N·m) | $\lVert\mathbf e_\omega\rVert_{\max}$ | 吸引域：$\lvert e_{p,i}\rvert$（$\mathbf e_v=0$） | 吸引域：$\lVert\mathbf e_v\rVert$（$\mathbf e_p=0$） |
 |---|---|---|---|---|---|---|---|
@@ -520,7 +472,7 @@ $$
 \dot{\mathbf e}_p=\mathbf e_v,\qquad m\dot{\mathbf e}_v=-m(K_p\mathbf e_p+K_v\mathbf e_v)-\boldsymbol\gamma. \tag{E3}
 $$
 
-**Assumption 4（力矩可行）：** 沿著閉迴路軌跡 $\boldsymbol\tau_B\in\tilde{\mathcal U}_\tau(F_z)$，且姿態約束調節器的第二階段不作用（$R_d$ 只由 $R_r$、$\mathbf f_r$ 決定）。
+**Assumption 4（力矩可行）：** 沿著閉迴路軌跡 $\boldsymbol\tau_B\in\mathcal T_A(\mathbf F_B)$（3.3，由 Proposition 1 力矩精確達成），且姿態約束調節器的第二階段不作用（$R_d$ 只由 $R_r$、$\mathbf f_r$ 決定）。
 
 **Theorem 2（串聯穩定）：** 在 Assumptions 1–4 下，若姿態初始條件滿足 Lee 的條件
 $$
@@ -660,7 +612,7 @@ $$
 | 誤差項 | 定義 | 來源 | 何時為零 |
 |---|---|---|---|
 | $\boldsymbol\gamma$ | $R\,\mathbf u_{f,d}-\mathbf f_d$ | 推力飽和（2.1.3）與力的投影（3.3） | 在 $\Omega$ 內（Lemma 1） |
-| $\boldsymbol\delta_\tau$ | $\boldsymbol\tau_B-s\,\mathbf u_{\tau,d}$ | 力矩投影（3.3）與分配縮放（3.9） | $\boldsymbol\tau_B$ 可達且 $s=1$ |
+| $\boldsymbol\delta_\tau$ | $\boldsymbol\tau_B-s\,\mathbf u_{\tau,d}$ | 分配縮放（3.9） | $\boldsymbol\tau_B$ 可達且 $s=1$ |
 | $\boldsymbol\Delta$ | 陀螺項、$\boldsymbol\omega_d$ 前饋與阻尼差 | 實作簡化（Corollary 1） | 使用完整控制律 |
 | $\mathbf f_{\mathrm{ext}},\boldsymbol\tau_{\mathrm{ext}}$ | 外力、外力矩 | 1.5 外力擾動 | 無外力 |
 
@@ -852,9 +804,9 @@ $c$、$c_\tau$ 是步長的累加值，上限 $1-c$、$1-c-c_\tau$ 保證累加�
 $$
 \boxed{\ \mathbf u_d=\begin{bmatrix}\mathbf u_{f,d}\\\mathbf u_{\tau,d}\end{bmatrix}=\mathrm{Proj}(\mathbf u_r),\qquad
 \mathbf u_{f,d}=\mathrm{Proj}_{\tilde{\mathcal U}_f}(\mathbf u_{f,r}),\qquad
-\mathbf u_{\tau,d}=\lambda\,\mathbf u_{\tau,r},\ \ \lambda\in[0,1]\ }
+\mathbf u_{\tau,d}=\mathbf u_{\tau,r}\ }
 $$
-力先保住垂直分量、再把側向縮進橢圓錐、最後限制總推力；力矩方向不變，只沿徑向縮放。可行時 $\mathbf u_d=\mathbf u_r$。細節如下。
+力先保住垂直分量、再把側向縮進橢圓錐、最後限制總推力；力矩不預先縮放，由 TWA 與 PTE 保持方向、只縮放大小；以力為條件的 AMS 給出保證可精確達成的縮放比例 $\lambda_A$。力可行時 $\mathbf u_d=\mathbf u_r$。細節如下。
 
 **力（投影到 $\tilde{\mathcal U}_f$，垂直優先）：**
 $$
@@ -867,15 +819,46 @@ $$
 $$
 \mathbf u_{f,d}=\mathbf u_f\cdot\min\Big(1,\ \frac{NT_{\max}}{\|\mathbf u_f\|}\Big).
 $$
-**力矩（徑向縮放，方向不變）：** 以 1.7(c) 的 $\mathcal T_A(\mathbf u_{f,d})$ 求沿 $\mathbf u_{\tau,r}$ 的最大縮放比例：
+**以力為條件的 AMS 內近似（$\mathcal T_A$）。** 1.7(b) 的精確集合 $\mathcal T(\mathbf F_B)$ 一般沒有解析形式。取每顆推力器可行集的凸內近似
+$$
+\mathcal U^c_{f,i}=\big\{\mathbf f:\ |f_x|\le f_z\tan\sigma_y,\ |f_y|\le f_z\tan\sigma_x,\ f_z\ge T_{\min},\ \|\mathbf f\|\le T_{\max}\big\}\subseteq\mathcal U_{f,i}
+$$
+（因 $\sqrt{f_x^2+f_z^2}\ge f_z$、$\|\mathbf f\|\ge f_z$），並以偽逆的固定分配 $\mathbf f_i=\tfrac14\mathbf F_B+A_i\boldsymbol\tau$（$A_i$ 為 $M^\dagger$ 力矩三欄中第 $i$ 顆的區塊，見 3.1）定義
+$$
+\boxed{\ \mathcal T_A(\mathbf F_B)=\Big\{\boldsymbol\tau:\ \tfrac14\mathbf F_B+A_i\boldsymbol\tau\in\mathcal U^c_{f,i},\ i=1,\dots,4\Big\}\subseteq\mathcal T(\mathbf F_B)\ }
+$$
+逐顆展開：
+$$
+f_{z,i}=\frac{F_z}{4}+\frac{y_i\,\tau_x}{4l_y^2}-\frac{x_i\,\tau_y}{4l_x^2},\qquad
+f_{x,i}=\frac{F_x}{4}-\frac{y_i\,\tau_z}{4\rho},\qquad
+f_{y,i}=\frac{F_y}{4}+\frac{x_i\,\tau_z}{4\rho},\qquad \rho=l_x^2+l_y^2 .
+$$
+前三類約束（$\pm f_{x,i}\le f_{z,i}\tan\sigma_y$、$\pm f_{y,i}\le f_{z,i}\tan\sigma_x$、$f_{z,i}\ge T_{\min}$）對 $\boldsymbol\tau$ 為線性，四顆共 20 個半空間；推力上限為 4 個球：
+$$
+\mathcal T_A(\mathbf F_B)=\big\{\boldsymbol\tau:\ \mathbf h_j^\top\boldsymbol\tau\le b_j(\mathbf F_B),\ j=1,\dots,20\big\}\ \cap\ \bigcap_{i=1}^4\big\{\boldsymbol\tau:\ \|\tfrac14\mathbf F_B+A_i\boldsymbol\tau\|\le T_{\max}\big\},
+$$
+其中 $b_j$ 為 $F_x/4,F_y/4,F_z/4$ 的線性函數。性質：
+- 凸集合，依賴完整的 $\mathbf F_B$；roll–pitch 截面為菱形（roll 與 pitch 共用每顆的 $f_z$）。
+- 集合內任一力矩可由 $\tfrac14\mathbf F_B+A_i\boldsymbol\tau$ 一步精確達成，且從基準出發的整段都可行（凸性），即 3.5 TWA 第一步可走滿 $d_1=1$（見 Proposition 1）。
+- 內接球半徑（保證可用的力矩大小）：
+$$
+\underline\tau(\mathbf F_B)=\min\Big\{\min_j\frac{b_j(\mathbf F_B)}{\|\mathbf h_j\|},\ \frac{T_{\max}-\|\mathbf F_B\|/4}{\max_i\|A_i\|_2}\Big\}.
+$$
+- 數值（$m=2.0$ kg、$\sigma_x=\sigma_y=30^\circ$、$T\in[1.17,9.015]$ N、$l_x=l_y=0.16$ m，$\max_i\|A_i\|_2=2.21$ m$^{-1}$）：
+
+| 推力相對機體 $z$ 軸的傾角 | 0° | 10° | 15° | 20° | 25° |
+|---|---|---|---|---|---|
+| $\mathcal T_A$ 的純 roll / yaw 上限（N·m） | 2.39 / 3.62 | — | 1.68 / 1.94 | — | 0.60 / 0.70 |
+| 精確 $\mathcal T$（含零空間）的純 roll / yaw（N·m） | 2.39 / 3.62 | — | 2.39 / 2.78 | — | 2.05 / 2.15 |
+| $\underline\tau(\mathbf F_B)$（N·m） | 1.69 | 1.31 | 1.01 | 0.70 | 0.36 |
+
+懸停時 $\mathcal T_A$ 與精確集合相同；推力相對機體傾斜時偏保守，因為未使用零空間重新分配。因此 $\mathcal T_A$ 用於證明（保證可行），線上分配仍由 TWA 與 PTE 利用零空間超越 $\mathcal T_A$。
+
+**力矩（保證可達的縮放比例）：** 以上述 $\mathcal T_A(\mathbf u_{f,d})$ 求沿 $\mathbf u_{\tau,r}$ 的最大縮放比例：
 $$
 \lambda_A=\min\Big(1,\ \min_{j:\ \mathbf h_j^\top\mathbf u_{\tau,r}>0}\frac{b_j(\mathbf u_{f,d})}{\mathbf h_j^\top\mathbf u_{\tau,r}},\ \lambda_{T}\Big),
 $$
-$\lambda_T$ 為 $\|\tfrac14\mathbf u_{f,d}+A_i\lambda\mathbf u_{\tau,r}\|=T_{\max}$ 的最小正根（四顆取最小）。$\lambda_A\mathbf u_{\tau,r}$ 是保證可由偽逆一步精確達成的部分；這個縮放與 TWA 第一步沿 $M^\dagger[\mathbf 0;\mathbf u_{\tau,r}]$ 求得的步長 $d_1$ 相同（以凸內近似 $\mathcal U^c_{f,i}$ 計算時），因此也可以不預先縮放，直接交給 TWA。實作中以 (1.7b) 的橢球做工程上的預先縮放：
-$$
-r=\big\|\mathrm{diag}(a_x,a_y,a_z)^{-1}\mathbf u_{\tau,r}\big\|,\qquad \lambda=\min\Big(1,\ \frac{s_\tau}{r}\Big),
-$$
-其中 $a_k=a_k(u_{f,d,z})$。若預先縮放後的 $\lambda\mathbf u_{\tau,r}$ 超出 $\mathcal T_A$，TWA 的後續步與 PTE 以零空間繼續分配，力仍精確、力矩方向不變（3.9）。為使 $\mathcal T_A(\mathbf u_{f,d})$ 非空且保有力矩能力，力的投影應使 $\tfrac14\mathbf u_{f,d}$ 位於 $\mathcal U^c_{f,i}$ 內部（例如推力錐 $\bar\sigma$ 小於舵機行程，見 Lemma 1）。得到分配目標 $\mathbf u_d=[\mathbf u_{f,d};\mathbf u_{\tau,d}]$。
+$\lambda_T$ 為 $\|\tfrac14\mathbf u_{f,d}+A_i\lambda\mathbf u_{\tau,r}\|=T_{\max}$ 的最小正根（四顆取最小）。$\lambda_A\mathbf u_{\tau,r}$ 是保證可由偽逆一步精確達成的部分；這個縮放與 TWA 第一步沿 $M^\dagger[\mathbf 0;\mathbf u_{\tau,r}]$ 求得的步長 $d_1$ 相同（以凸內近似 $\mathcal U^c_{f,i}$ 計算時），因此不另外預先縮放：$\mathbf u_{\tau,d}=\mathbf u_{\tau,r}$ 直接交給 TWA，第一步的步長就是 $\lambda_A$。後續步與 PTE 只會增加沿同一方向的力矩，因此 3.9 的最終縮放比例滿足 $s\ge\lambda_A$，且 $\mathbf u_{\tau,r}\in\mathcal T_A(\mathbf u_{f,d})$ 時 $s=1$（Proposition 1）；超出 $\mathcal T_A$ 的部分由零空間繼續分配，力仍精確、力矩方向不變。機上的實作也是如此。為使 $\mathcal T_A(\mathbf u_{f,d})$ 非空且保有力矩能力，力的投影應使 $\tfrac14\mathbf u_{f,d}$ 位於 $\mathcal U^c_{f,i}$ 內部（例如推力錐 $\bar\sigma$ 小於舵機行程，見 Lemma 1）。得到分配目標 $\mathbf u_d=[\mathbf u_{f,d};\mathbf u_{\tau,d}]$。
 
 ### 3.4 無力矩基準（Torque-free baseline）
 $$
@@ -1036,6 +1019,6 @@ M\mathbf f=\begin{bmatrix}\mathbf u_{f,d}\\ (c+c_\tau)\,\mathbf u_{\tau,d}\end{b
 $$
 若補得回來（$c+c_\tau=1$），力旋量仍等於 $\mathbf u_d$，只是推力分配與 $M^\dagger\mathbf u_d$ 不同（飽和的推力器停在邊界）；若補不回來（$c+c_\tau<1$），力仍精確，力矩方向不變、只縮放。一旦有推力器被移除，$M_\varepsilon^\dagger$ 與 $N_{f,\varepsilon}$ 只以剩餘推力器計算，修正項不再是 $\mathbf m$ 模態的組合。上述關係正是 Proposition 1 與 Lemma 1 所用的性質。
 
-**兩種層級的飽和。** (i) 力旋量層級（3.3 投影）：要求的 $\mathbf u$ 超出可達空間時先縮為 $\mathbf u_d$，公式形式不變，只是以 $\mathbf u_d$ 取代 $\mathbf u$。(ii) 推力器層級（TWA、PTE）：$\mathbf u_d$ 在可達空間內，但 $M^\dagger\mathbf u_d$ 會使個別推力器越界，這時才出現上述修正項。
+**兩種層級的飽和。** (i) 力的層級（3.3 投影）：要求的力超出 $\tilde{\mathcal U}_f$ 時先投影為 $\mathbf u_{f,d}$；力矩不預先縮放。(ii) 推力器層級（TWA、PTE）：$M^\dagger\mathbf u_d$ 會使個別推力器越界時，才出現上述修正項；力矩超出以力為條件的 AMS 時，也是在這一層以 $s<1$ 沿原方向縮放（$s\ge\lambda_A$，見 3.3）。
 
 最後由 3.8 將每個 $\mathbf f_i$ 轉為推力 $T_i$ 與萬向架角度 $\eta_{x,i},\eta_{y,i}$。

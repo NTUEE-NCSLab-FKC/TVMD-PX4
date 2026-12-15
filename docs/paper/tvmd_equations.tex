@@ -214,8 +214,8 @@ where $n_x$ and $n_y$ count the thrusters with $\psi_i=0$ and $\psi_i=\pi/2$. Fo
 \end{equation}
 Any $\F_B$ inside this cone is realizable by the equal split $\f_i=\F_B/N$, so the cone is an inner approximation of the AFS. The thrust cone used by the position controller, $\|\F_{B,xy}\|\le\tan\bar\sigma\,F_z$ with $\bar\sigma=\min(\sigma_x,\sigma_y)$, is its inscribed circular cone.
 
-\subsection{Attainable moment space (AMS): ellipsoidal approximation and force-conditioned AMS}
-\paragraph{(a) Global analytic ellipsoid} (used for analysis; square frame $|x_i|=|y_i|=\ell_i$, $z_i=0$, $\psi_i=0$, zero thrust lower bound):
+\subsection{Attainable moment space (AMS) and force-conditioned AMS}\label{sec:ams}
+\paragraph{(a) Global analytic ellipsoid} (a rough description of the torque capability, used for analysis and plots; square frame $|x_i|=|y_i|=\ell_i$, $z_i=0$, $\psi_i=0$, zero thrust lower bound):
 \begin{equation}
 \tilde{\mathcal U}_\tau=\{\tauv:\ \tauv^\top D\tauv\le1\},\quad
 D=\diag(d_x^{-2},d_y^{-2},d_z^{-2}),\quad d_k=\frac{s}{\sqrt2}\bar\tau_k,
@@ -231,52 +231,14 @@ D=\diag(d_x^{-2},d_y^{-2},d_z^{-2}),\quad d_k=\frac{s}{\sqrt2}\bar\tau_k,
 \end{equation}
 with $[\cdot]_+=\max(\cdot,0)$. The coefficient $\phi$ follows from \eqref{eq:thruster}: for fixed $\eta_y$ the optimal $\eta_x$ satisfies $\tan\eta_x^\star=1/\sin\eta_y$, giving $\sqrt{1+\sin^2\eta_y}$, which is then maximized at $\eta_y=\sigma_y$. With $s=1$ the scaling $1/\sqrt2$ was verified numerically to be inscribed for $\sigma_x,\sigma_y\in[10^\circ,60^\circ]$; the provably conservative value is $1/\sqrt3$.
 
-\paragraph{(b) Conditional AMS} (used by the allocator projection; scaled by the current total thrust $F_z$):
-\begin{equation}\label{eq:cams}
-\tilde{\mathcal U}_\tau(F_z)=\Big\{\tauv:\ \Big(\frac{\tau_x}{a_x}\Big)^2+\Big(\frac{\tau_y}{a_y}\Big)^2+\Big(\frac{\tau_z}{a_z}\Big)^2\le s_\tau^2\Big\},
-\end{equation}
-\begin{equation}
-a_x=\bar\ell_y\,\mu(F_z),\quad a_y=\bar\ell_x\,\mu(F_z),\quad
-\mu(F_z)=\max\big(\min(F_z-NT_{\min},\,NT_{\max}-F_z),\,0\big),\quad
-a_z=\sum_i\max_{\f_i\in\mathcal U_{f,i},\,f_{z,i}=F_z/N}|x_if_{y,i}-y_if_{x,i}|,
-\end{equation}
-where $a_x,a_y$ are the roll/pitch torques available from differential thrust, $a_z$ is the maximum yaw torque from tangential components at $f_{z,i}=F_z/N$ (computed numerically), and $s_\tau$ is a safety factor ($0.7$ in the implementation).
-\paragraph{(c) Force-conditioned AMS and its polyhedral inner approximation} (used in the proofs). The joint attainable wrench set and the force-conditioned AMS are
+\paragraph{(b) Force-conditioned AMS.} The joint attainable wrench set and the force-conditioned AMS are
 \begin{equation}
 \mathcal U_w=\{M\f:\ \f_i\in\mathcal U_{f,i}\},\qquad
 \mathcal T(\F_B)=\{M_\tau\f:\ M_f\f=\F_B,\ \f_i\in\mathcal U_{f,i}\},\qquad
 [\F_B;\tauv]\in\mathcal U_w\iff\tauv\in\mathcal T(\F_B).
 \end{equation}
-$\mathcal T(\F_B)$ depends on the full $\F_B$, not only on $F_z$, and separately feasible force and torque need not be jointly feasible. The ellipsoid \eqref{eq:cams} depends on $F_z$ only and is not proven to be an inner approximation of $\mathcal T(\F_B)$ (numerically it over-estimates the yaw capacity once the thrust is tilted by more than about $16^\circ$ relative to the body); it is therefore used only as an engineering pre-scaling and capability description.
+$\mathcal T(\F_B)$ depends on the full $\F_B$, not only on $F_z$, and separately feasible force and torque need not be jointly feasible. The ellipsoid (a) only describes the approximate torque capability and is not used in the allocation or the proofs. The allocation is force-first: the force is projected onto $\tilde{\mathcal U}_f$ and realized exactly, and the force-conditioned AMS at that force then determines how far the torque can go along its direction. $\mathcal T(\F_B)$ generally has no closed form; the polyhedral inner approximation $\mathcal T_A(\F_B)$ used by the allocation and the proofs needs the torque columns of $M^\dagger$ and is given in Section~\ref{sec:proj}.
 
-With the convex inner thruster set
-\begin{equation}
-\mathcal U^c_{f,i}=\big\{\f:\ |f_x|\le f_z\tan\sigma_y,\ |f_y|\le f_z\tan\sigma_x,\ f_z\ge T_{\min},\ \|\f\|\le T_{\max}\big\}\subseteq\mathcal U_{f,i}
-\end{equation}
-(since $\sqrt{f_x^2+f_z^2}\ge f_z$ and $\|\f\|\ge f_z$) and the fixed pseudo-inverse allocation $\f_i=\tfrac14\F_B+A_i\tauv$, where $A_i$ is the block of thruster $i$ in the torque columns of $M^\dagger$ (Section~\ref{sec:nullspace}), define
-\begin{equation}\label{eq:TA}
-\boxed{\ \mathcal T_A(\F_B)=\Big\{\tauv:\ \tfrac14\F_B+A_i\tauv\in\mathcal U^c_{f,i},\ i=1,\dots,4\Big\}\subseteq\mathcal T(\F_B)\ }
-\end{equation}
-Per thruster,
-\begin{equation}
-f_{z,i}=\frac{F_z}{4}+\frac{y_i\,\tau_x}{4l_y^2}-\frac{x_i\,\tau_y}{4l_x^2},\qquad
-f_{x,i}=\frac{F_x}{4}-\frac{y_i\,\tau_z}{4\rho},\qquad
-f_{y,i}=\frac{F_y}{4}+\frac{x_i\,\tau_z}{4\rho},\qquad \rho=l_x^2+l_y^2 .
-\end{equation}
-The constraints $\pm f_{x,i}\le f_{z,i}\tan\sigma_y$, $\pm f_{y,i}\le f_{z,i}\tan\sigma_x$ and $f_{z,i}\ge T_{\min}$ are linear in $\tauv$ (20 half-spaces in total) and the thrust limits are four balls:
-\begin{equation}
-\mathcal T_A(\F_B)=\big\{\tauv:\ \mathbf h_j^\top\tauv\le b_j(\F_B),\ j=1,\dots,20\big\}\ \cap\ \bigcap_{i=1}^4\big\{\tauv:\ \|\tfrac14\F_B+A_i\tauv\|\le T_{\max}\big\},
-\end{equation}
-with $b_j$ linear in $F_x/4,F_y/4,F_z/4$. Properties:
-\begin{itemize}
-\item It is convex and depends on the full $\F_B$; its roll--pitch slice is a diamond because roll and pitch share each $f_z$.
-\item Every torque in it is realized exactly in one step by $\tfrac14\F_B+A_i\tauv$, and by convexity the whole segment from the baseline is feasible, i.e.\ the first TWA step reaches $d_1=1$ (Proposition~\ref{prop:wrench}).
-\item The radius of its inscribed ball, the guaranteed torque magnitude, is
-\begin{equation}\label{eq:tauunder}
-\underline\tau(\F_B)=\min\Big\{\min_j\frac{b_j(\F_B)}{\|\mathbf h_j\|},\ \frac{T_{\max}-\|\F_B\|/4}{\max_i\|A_i\|_2}\Big\}.
-\end{equation}
-\end{itemize}
-For $m=2.0$~kg, $\sigma_x=\sigma_y=30^\circ$, $T\in[1.17,9.015]$~N and $l_x=l_y=0.16$~m ($\max_i\|A_i\|_2=2.21$~m$^{-1}$), the pure roll/yaw limits of $\mathcal T_A$ are $2.39/3.62$, $1.68/1.94$ and $0.60/0.70$~N\,m for a thrust tilt of $0^\circ$, $15^\circ$ and $25^\circ$ relative to the body $z$ axis, against $2.39/3.62$, $2.39/2.78$ and $2.05/2.15$~N\,m for the exact set; $\underline\tau(\F_B)=1.69$, $1.31$, $1.01$, $0.70$ and $0.36$~N\,m for $0^\circ$, $10^\circ$, $15^\circ$, $20^\circ$ and $25^\circ$. At hover $\mathcal T_A$ coincides with the exact set; with tilted thrust it is conservative because it does not use null-space redistribution. It is therefore used in the proofs, while the online allocation (TWA and PTE) uses the null space to go beyond it.
 
 
 \subsection{Vehicle and controller parameters}\label{sec:params}
@@ -565,7 +527,7 @@ Theorem~\ref{thm:local} restricts the attitude error to $\bar\vartheta_R$ (a few
 \dot\ee_p=\ee_v,\qquad m\dot\ee_v=-m(K_p\ee_p+K_v\ee_v)-\bm\gamma .
 \end{equation}
 \begin{assumption}[Torque feasibility]\label{as:torque}
-Along closed-loop trajectories $\tauv_B\in\tilde{\mathcal U}_\tau(F_z)$, and the drift protection is inactive ($R_d$ depends only on $R_r$ and $\f_r$).
+Along closed-loop trajectories $\tauv_B\in\mathcal T_A(\F_B)$ (Section~\ref{sec:proj}; realized exactly by Proposition~\ref{prop:wrench}), and the drift protection is inactive ($R_d$ depends only on $R_r$ and $\f_r$).
 \end{assumption}
 \begin{theorem}[Cascade stability]\label{thm:cascade}
 Under Assumptions~\ref{as:ref}--\ref{as:torque}, if the attitude initial condition satisfies \eqref{eq:lee}, then: (a) $(\ee_R,\ee_\omega)\to\mathbf 0$ exponentially, independently of force saturation; (b) there is a finite $T^\star$ such that $\vartheta_R(t)\le\bar\vartheta_R$ for $t\ge T^\star$; (c) if the translational error lies in $\{\mathcal V_1\le\nu_1\}$ at $T^\star$, no saturation occurs afterwards and all errors converge exponentially to zero.
@@ -712,7 +674,7 @@ m\dot\ee_v=-m\big(K_p\ee_p+K_v\ee_v\big)-\bm\gamma-\mathbf f_{\mathrm{ext}},\\
 Term & Definition & Source & Zero when\\
 \midrule
 $\bm\gamma$ & $R\,\uu_{f,d}-\f_d$ & thrust saturation and force projection & inside $\Omega$ (Lemma~\ref{lem:feasible})\\
-$\bm\delta_\tau$ & $\tauv_B-s\,\uu_{\tau,d}$ & torque projection and allocation scaling & $\tauv_B$ attainable and $s=1$\\
+$\bm\delta_\tau$ & $\tauv_B-s\,\uu_{\tau,d}$ & allocation scaling (Section~\ref{sec:integration}) & $\tauv_B$ attainable and $s=1$\\
 $\bm\Delta$ & gyroscopic term, $\w_d$ feedforward, damping difference & implementation simplification (Corollary~1) & full control law used\\
 $\mathbf f_{\mathrm{ext}},\tauv_{\mathrm{ext}}$ & external force and torque & disturbances & no external load\\
 \bottomrule
@@ -942,9 +904,9 @@ For TWA and PTE, $d_k=t^\star$ (or $d'_l=t^\star$) and thruster $i^\star$ is rem
 \begin{equation}
 \boxed{\ \uu_d=\begin{bmatrix}\uu_{f,d}\\\uu_{\tau,d}\end{bmatrix}=\mathrm{Proj}(\uu_r),\qquad
 \uu_{f,d}=\mathrm{Proj}_{\tilde{\mathcal U}_f}(\uu_{f,r}),\qquad
-\uu_{\tau,d}=\lambda\,\uu_{\tau,r},\ \ \lambda\in[0,1]\ }
+\uu_{\tau,d}=\uu_{\tau,r}\ }
 \end{equation}
-The force keeps its vertical component first, then its lateral part is scaled into the elliptic cone and the total thrust is limited; the torque keeps its direction and is only scaled radially. If the request is attainable, $\uu_d=\uu_r$. The details follow.
+The force keeps its vertical component first, then its lateral part is scaled into the elliptic cone and the total thrust is limited; the torque is not pre-scaled: TWA and PTE keep its direction and only scale its magnitude, and the force-conditioned AMS gives the scaling $\lambda_A$ that is guaranteed to be realized exactly. If the force is attainable, $\uu_d=\uu_r$. The details follow.
 
 \paragraph{Force} (onto $\tilde{\mathcal U}_f$, vertical first):
 \begin{equation}
@@ -955,15 +917,40 @@ e=\Big(\frac{u_{f,x}}{u_{f,z}\tan\sigma_y}\Big)^2+\Big(\frac{u_{f,y}}{u_{f,z}\ta
 \begin{equation}
 \uu_{f,d}=\uu_f\min\Big(1,\frac{NT_{\max}}{\|\uu_f\|}\Big).
 \end{equation}
-\paragraph{Torque} (radial scaling, direction kept). With $\mathcal T_A(\uu_{f,d})$ of \eqref{eq:TA}, the largest scaling along $\uu_{\tau,r}$ is
+\paragraph{Inner approximation of the force-conditioned AMS ($\mathcal T_A$).} The exact set $\mathcal T(\F_B)$ of Section~\ref{sec:ams} generally has no closed form. With the convex inner thruster set
+\begin{equation}
+\mathcal U^c_{f,i}=\big\{\f:\ |f_x|\le f_z\tan\sigma_y,\ |f_y|\le f_z\tan\sigma_x,\ f_z\ge T_{\min},\ \|\f\|\le T_{\max}\big\}\subseteq\mathcal U_{f,i}
+\end{equation}
+(since $\sqrt{f_x^2+f_z^2}\ge f_z$ and $\|\f\|\ge f_z$) and the fixed pseudo-inverse allocation $\f_i=\tfrac14\F_B+A_i\tauv$, where $A_i$ is the block of thruster $i$ in the torque columns of $M^\dagger$ (Section~\ref{sec:nullspace}), define
+\begin{equation}\label{eq:TA}
+\boxed{\ \mathcal T_A(\F_B)=\Big\{\tauv:\ \tfrac14\F_B+A_i\tauv\in\mathcal U^c_{f,i},\ i=1,\dots,4\Big\}\subseteq\mathcal T(\F_B)\ }
+\end{equation}
+Per thruster,
+\begin{equation}
+f_{z,i}=\frac{F_z}{4}+\frac{y_i\,\tau_x}{4l_y^2}-\frac{x_i\,\tau_y}{4l_x^2},\qquad
+f_{x,i}=\frac{F_x}{4}-\frac{y_i\,\tau_z}{4\rho},\qquad
+f_{y,i}=\frac{F_y}{4}+\frac{x_i\,\tau_z}{4\rho},\qquad \rho=l_x^2+l_y^2 .
+\end{equation}
+The constraints $\pm f_{x,i}\le f_{z,i}\tan\sigma_y$, $\pm f_{y,i}\le f_{z,i}\tan\sigma_x$ and $f_{z,i}\ge T_{\min}$ are linear in $\tauv$ (20 half-spaces in total) and the thrust limits are four balls:
+\begin{equation}
+\mathcal T_A(\F_B)=\big\{\tauv:\ \mathbf h_j^\top\tauv\le b_j(\F_B),\ j=1,\dots,20\big\}\ \cap\ \bigcap_{i=1}^4\big\{\tauv:\ \|\tfrac14\F_B+A_i\tauv\|\le T_{\max}\big\},
+\end{equation}
+with $b_j$ linear in $F_x/4,F_y/4,F_z/4$. Properties:
+\begin{itemize}
+\item It is convex and depends on the full $\F_B$; its roll--pitch slice is a diamond because roll and pitch share each $f_z$.
+\item Every torque in it is realized exactly in one step by $\tfrac14\F_B+A_i\tauv$, and by convexity the whole segment from the baseline is feasible, i.e.\ the first TWA step reaches $d_1=1$ (Proposition~\ref{prop:wrench}).
+\item The radius of its inscribed ball, the guaranteed torque magnitude, is
+\begin{equation}\label{eq:tauunder}
+\underline\tau(\F_B)=\min\Big\{\min_j\frac{b_j(\F_B)}{\|\mathbf h_j\|},\ \frac{T_{\max}-\|\F_B\|/4}{\max_i\|A_i\|_2}\Big\}.
+\end{equation}
+\end{itemize}
+For $m=2.0$~kg, $\sigma_x=\sigma_y=30^\circ$, $T\in[1.17,9.015]$~N and $l_x=l_y=0.16$~m ($\max_i\|A_i\|_2=2.21$~m$^{-1}$), the pure roll/yaw limits of $\mathcal T_A$ are $2.39/3.62$, $1.68/1.94$ and $0.60/0.70$~N\,m for a thrust tilt of $0^\circ$, $15^\circ$ and $25^\circ$ relative to the body $z$ axis, against $2.39/3.62$, $2.39/2.78$ and $2.05/2.15$~N\,m for the exact set; $\underline\tau(\F_B)=1.69$, $1.31$, $1.01$, $0.70$ and $0.36$~N\,m for $0^\circ$, $10^\circ$, $15^\circ$, $20^\circ$ and $25^\circ$. At hover $\mathcal T_A$ coincides with the exact set; with tilted thrust it is conservative because it does not use null-space redistribution. It is therefore used in the proofs, while the online allocation (TWA and PTE) uses the null space to go beyond it.
+
+\paragraph{Torque} (guaranteed scaling). With $\mathcal T_A(\uu_{f,d})$ of \eqref{eq:TA}, the largest scaling along $\uu_{\tau,r}$ is
 \begin{equation}
 \lambda_A=\min\Big(1,\ \min_{j:\ \mathbf h_j^\top\uu_{\tau,r}>0}\frac{b_j(\uu_{f,d})}{\mathbf h_j^\top\uu_{\tau,r}},\ \lambda_T\Big),
 \end{equation}
-where $\lambda_T$ is the smallest positive root of $\|\tfrac14\uu_{f,d}+A_i\lambda\uu_{\tau,r}\|=T_{\max}$ over the four thrusters. $\lambda_A\uu_{\tau,r}$ is the part guaranteed to be realized exactly by the pseudo-inverse in one step; this scaling equals the first TWA step $d_1$ along $M^\dagger[\mathbf 0;\uu_{\tau,r}]$ (computed with $\mathcal U^c_{f,i}$), so the pre-scaling may also be omitted and left to TWA. The implementation uses the ellipsoid \eqref{eq:cams} as an engineering pre-scaling,
-\begin{equation}
-r=\big\|\diag(a_x,a_y,a_z)^{-1}\uu_{\tau,r}\big\|,\qquad \lambda=\min\Big(1,\frac{s_\tau}{r}\Big),
-\end{equation}
-with $a_k=a_k(u_{f,d,z})$. If $\lambda\uu_{\tau,r}$ lies outside $\mathcal T_A$, the later TWA steps and PTE continue in the null space, keeping the force exact and the torque direction (Section~\ref{sec:integration}). For $\mathcal T_A(\uu_{f,d})$ to be nonempty with torque capability, the force projection should keep $\tfrac14\uu_{f,d}$ in the interior of $\mathcal U^c_{f,i}$, e.g.\ with a thrust cone $\bar\sigma$ smaller than the servo range (Lemma~\ref{lem:feasible}). The allocation target is $\uu_d=[\uu_{f,d};\uu_{\tau,d}]$.
+where $\lambda_T$ is the smallest positive root of $\|\tfrac14\uu_{f,d}+A_i\lambda\uu_{\tau,r}\|=T_{\max}$ over the four thrusters. $\lambda_A\uu_{\tau,r}$ is the part guaranteed to be realized exactly by the pseudo-inverse in one step; this scaling equals the first TWA step $d_1$ along $M^\dagger[\mathbf 0;\uu_{\tau,r}]$ (computed with $\mathcal U^c_{f,i}$), so no pre-scaling is applied: $\uu_{\tau,d}=\uu_{\tau,r}$ is passed directly to TWA, whose first step is $\lambda_A$. The later TWA steps and PTE only add torque along the same direction, so the final scaling of Section~\ref{sec:integration} satisfies $s\ge\lambda_A$, with $s=1$ when $\uu_{\tau,r}\in\mathcal T_A(\uu_{f,d})$ (Proposition~\ref{prop:wrench}); the part beyond $\mathcal T_A$ is allocated in the null space with the force exact and the torque direction kept. The onboard implementation works the same way. For $\mathcal T_A(\uu_{f,d})$ to be nonempty with torque capability, the force projection should keep $\tfrac14\uu_{f,d}$ in the interior of $\mathcal U^c_{f,i}$, e.g.\ with a thrust cone $\bar\sigma$ smaller than the servo range (Lemma~\ref{lem:feasible}). The allocation target is $\uu_d=[\uu_{f,d};\uu_{\tau,d}]$.
 
 \subsection{Torque-free baseline}\label{sec:baseline}
 \begin{equation}
@@ -1119,7 +1106,7 @@ M\f=\begin{bmatrix}\uu_{f,d}\\ (c+c_\tau)\,\uu_{\tau,d}\end{bmatrix},\qquad c=\s
 \end{equation}
 If the corrections recover everything ($c+c_\tau=1$) the wrench still equals $\uu_d$, although the thrust distribution differs from $M^\dagger\uu_d$ because saturated thrusters stay on their boundaries; otherwise ($c+c_\tau<1$) the force is still exact and the torque keeps its direction and is only scaled. Once a thruster is removed, $M_\varepsilon^\dagger$ and $N_{f,\varepsilon}$ are computed from the remaining thrusters and the corrections are no longer combinations of the $\mathbf m$ modes. This relation is the property used in Proposition~\ref{prop:wrench} and Lemma~\ref{lem:feasible}.
 
-\paragraph{Two levels of saturation.} (i) At the wrench level (projection, Section~\ref{sec:proj}), a request $\uu$ outside the attainable set is first scaled to $\uu_d$; the formulas are unchanged with $\uu_d$ in place of $\uu$. (ii) At the thruster level (TWA and PTE), $\uu_d$ is attainable but $M^\dagger\uu_d$ would drive individual thrusters out of bounds; only then do the correction terms appear.
+\paragraph{Two levels of saturation.} (i) At the force level (projection, Section~\ref{sec:proj}), a force outside $\tilde{\mathcal U}_f$ is first projected to $\uu_{f,d}$; the torque is not pre-scaled. (ii) At the thruster level (TWA and PTE), the correction terms appear only when $M^\dagger\uu_d$ would drive individual thrusters out of bounds; a torque outside the force-conditioned AMS is also scaled here, along its direction, with $s<1$ ($s\ge\lambda_A$, Section~\ref{sec:proj}).
 
 Finally, each $\f_i$ is converted to thrust $T_i$ and gimbal angles $\eta_{x,i},\eta_{y,i}$ as in Section~\ref{sec:ik}.
 
